@@ -8,7 +8,7 @@
 # the profile closes. If tagging ever fails, windows just show under the regular Claude button.
 
 $ErrorActionPreference = 'Stop'
-$Version = '0.1.9'
+$Version = '0.2.0'
 $Root    = Join-Path $env:USERPROFILE '.multi-claude'
 # The real LocalAppData folder, never the LOCALAPPDATA variable: a terminal inside a profile that an
 # older multi-claude started inherits another spelling of it. Tests point it elsewhere with

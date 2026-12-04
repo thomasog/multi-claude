@@ -6,6 +6,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
 ### Changed
 
 - macOS is supported, no longer beta: profiles, launchers, Dock icons, per-profile Claude Code and
@@ -212,7 +214,8 @@ All notable changes are documented here. The format follows
 - Installers that download a versioned release and verify it against the SHA-256 written into them,
   with build provenance attestations, and offer to add a profile with a color picker.
 
-[Unreleased]: https://github.com/thomasog/multi-claude/compare/v0.1.9...HEAD
+[Unreleased]: https://github.com/thomasog/multi-claude/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/thomasog/multi-claude/compare/v0.1.9...v0.2.0
 [0.1.9]: https://github.com/thomasog/multi-claude/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/thomasog/multi-claude/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/thomasog/multi-claude/compare/v0.1.6...v0.1.7
