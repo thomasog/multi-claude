@@ -10,9 +10,9 @@
 $ErrorActionPreference = 'Stop'
 $Version = '0.1.9'
 $Root    = Join-Path $env:USERPROFILE '.multi-claude'
-# The real LocalAppData folder. Profiles run with LOCALAPPDATA pointing at a view of it (see
-# Sync-LocalView), and so does every terminal they open, so the variable is never used here. Tests
-# point it elsewhere with MULTI_CLAUDE_LOCALAPPDATA.
+# The real LocalAppData folder, never the LOCALAPPDATA variable: a terminal inside a profile that an
+# older multi-claude started inherits another spelling of it. Tests point it elsewhere with
+# MULTI_CLAUDE_LOCALAPPDATA.
 $LocalAppData = if ($env:MULTI_CLAUDE_LOCALAPPDATA) { $env:MULTI_CLAUDE_LOCALAPPDATA } else { [Environment]::GetFolderPath('LocalApplicationData') }
 $ReservedByClaude  = '3p', 'Data'   # Claude's own Claude-3p and Claude-Data folders
 $ReservedByWindows = @('CON', 'PRN', 'AUX', 'NUL') + (1..9 | ForEach-Object { "COM$_"; "LPT$_" })
@@ -96,45 +96,11 @@ function Find-DataDir([string]$n) {
     $dir
 }
 
-# --- Claude 2.42304 workaround: remove once that version is gone ------------------------------------
-# 2.42304 moves the regular Claude's data to %LOCALAPPDATA%\Claude-Data\<family> and, finding that
-# folder from LOCALAPPDATA alone, starts any --user-data-dir instance on it (3.1623 keeps an explicit
-# --user-data-dir). On 2.42304 a profile therefore runs with LOCALAPPDATA pointing at a view of the
-# real folder: one junction per folder, except Claude's own. Claude finds no Claude-Data there and
-# keeps the profile's folder, and everything the profile starts (MCP servers, terminals) still reaches
-# its usual folders. Claude's own folders stay out also because Claude refuses a private folder whose
-# last part is a junction. So does Claude's package folder under Packages: there a profile keeps its
-# own Claude in Chrome host, instead of rewriting the regular Claude's. The pairing and "Open with"
-# repairs undo what a profile writes through the view.
+# Where the regular Claude keeps its data since Claude 2.42304 (inside the app package before).
 function Test-ClaudeDataMoved {
     $package = Get-ClaudePackage
     $package -and (Test-Path -PathType Container (Join-Path $LocalAppData "Claude-Data\$($package.PackageFamilyName.ToLower())"))
 }
-function Test-LocalViewNeeded {
-    $package = Get-ClaudePackage
-    $package -and [version]$package.Version -lt [version]'3.1623' -and (Test-ClaudeDataMoved)
-}
-function Sync-LocalView {
-    $view = Join-Path $Root 'local'
-    Sync-Junction $LocalAppData $view { param($d) $d.Name -ceq 'Claude' -or $d.Name -clike 'Claude-*' -or $d.Name -cin 'Claude Nest', 'AnthropicClaude', 'Packages' }
-    Sync-Junction (Join-Path $LocalAppData 'Packages') (Join-Path $view 'Packages') { param($d) $d.Name -like 'Claude_*' }
-    $view
-}
-# Makes $to a real folder holding a junction to each folder of $from, except those $skip names.
-function Sync-Junction([string]$from, [string]$to, [scriptblock]$skip) {
-    if ((Test-Path -LiteralPath $to) -and ((Get-Item -LiteralPath $to -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-        & (Join-Path $env:windir 'System32\cmd.exe') /d /c ('rd "{0}"' -f $to)   # a link left by an older view: drop the link only
-    }
-    New-Item -ItemType Directory -Path $to -Force | Out-Null
-    foreach ($dir in Get-ChildItem -LiteralPath $from -Directory -Force -ErrorAction SilentlyContinue) {
-        if (($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) -or (& $skip $dir)) { continue }   # legacy links like "Application Data"
-        $link = Join-Path $to $dir.Name
-        if (-not (Test-Path -LiteralPath $link)) {
-            New-Item -ItemType Junction -Path $link -Target $dir.FullName -ErrorAction SilentlyContinue | Out-Null   # another profile may be at it
-        }
-    }
-}
-# --- end of the Claude 2.42304 workaround ------------------------------------------------------------
 
 # Deletes a folder without following the junctions inside it (cmd's rd removes the links themselves).
 function Clear-Tree([string]$dir) {
@@ -329,8 +295,7 @@ function Get-BrowserKey([string]$browser) { "HKCU:\Software\$($Browsers[$browser
 $ProfileHostPath = '\\Claude-([A-Za-z0-9-]+)\\ChromeNativeHost\\'
 
 # The regular Claude's own manifest, as Claude itself registers it: the Store app keeps it in its
-# package's redirected AppData (in Claude-NativeHost since 2.42304, Claude\ChromeNativeHost before),
-# other installs in %APPDATA%. $null if it never paired with a browser.
+# package's redirected AppData, other installs in %APPDATA%. $null if it never paired with a browser.
 function Get-MainChromeHost {
     $file    = 'com.anthropic.claude_browser_extension.json'
     $package = Get-ClaudePackage
@@ -339,21 +304,18 @@ function Get-MainChromeHost {
         $env:APPDATA
     )
     $candidates = foreach ($dir in $roaming | Where-Object { $_ }) {
-        Join-Path $dir "Claude-NativeHost\$file"; Join-Path $dir "Claude\ChromeNativeHost\$file"
+        Join-Path $dir "Claude-NativeHost\$file"
     }
     $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 
-# The profile whose manifest a browser points at, if any: a profile's data folder (Claude-3p and
-# Claude-Data are Claude's own), or anything else under multi-claude's folder, such as the LocalAppData
-# view a profile sees ("?": which profile is unknown).
+# The profile whose manifest a browser points at, if any (Claude-3p and Claude-Data are Claude's own).
 function Get-PairingHolder([string]$browser) {
     $key = Get-BrowserKey $browser
     if (Test-Path $key) { Get-ManifestHolder ([string](Get-Item $key).GetValue('')) }
 }
 function Get-ManifestHolder([string]$manifest) {
-    if ($manifest -match $ProfileHostPath -and $Matches[1] -notin $ReservedByClaude) { return $Matches[1] }
-    if ($manifest.StartsWith("$Root\", [StringComparison]::OrdinalIgnoreCase)) { '?' }
+    if ($manifest -match $ProfileHostPath -and $Matches[1] -notin $ReservedByClaude) { $Matches[1] }
 }
 
 # Points every browser a profile has taken back at the regular Claude.
@@ -364,23 +326,12 @@ function Repair-ChromePairing([string]$mainHost) {
     }
 }
 
-# Claude's "Open with" entry for files, which each Claude writes with the launch alias it sees. A
-# profile sees the alias through the LocalAppData view, so point the entry back at the real alias.
-function Repair-OpenWith([string]$key = 'HKCU:\Software\Classes\Applications\claude-desktop.exe\shell\open\command') {
-    if (-not (Test-Path $key)) { return }
-    $command = [string](Get-Item $key).GetValue('')
-    $view    = Join-Path $Root 'local'
-    if ($command.IndexOf("$view\", [StringComparison]::OrdinalIgnoreCase) -ge 0) {
-        Set-Item -Path $key -Value ($command -ireplace [regex]::Escape($view), $LocalAppData.Replace('$', '$$'))
-    }
-}
-
 # "Chrome: regular Claude, Edge: profile Work" for each browser that has the pairing.
 function Get-ChromePairing {
     $pairs = foreach ($browser in $Browsers.Keys) {
         if (-not (Test-Path (Get-BrowserKey $browser))) { continue }
         $holder = Get-PairingHolder $browser
-        if ($holder -eq '?') { "${browser}: a profile" } elseif ($holder) { "${browser}: profile $holder" } else { "${browser}: regular Claude" }
+        if ($holder) { "${browser}: profile $holder" } else { "${browser}: regular Claude" }
     }
     if ($pairs) { $pairs -join ', ' } else { 'not set up' }
 }
@@ -541,7 +492,7 @@ function Invoke-Open {
 
     if (-not (Test-Path (Get-LaunchAlias))) { Write-OpenLog $NotFound; Fail $NotFound }
     $alias = Get-LaunchAlias; $inherited = $env:LOCALAPPDATA
-    $env:LOCALAPPDATA = if (Test-LocalViewNeeded) { Sync-LocalView } else { $LocalAppData }
+    $env:LOCALAPPDATA = $LocalAppData
     # Its own Claude Code folder, if it has one: Claude and the Code tab both follow the variable.
     $codeDir = Join-Path $dataDir '.claude'
     if (Test-Path -LiteralPath $codeDir -PathType Container) { $env:CLAUDE_CONFIG_DIR = $codeDir; Write-OpenLog "Claude Code folder: $codeDir" }
@@ -550,7 +501,6 @@ function Invoke-Open {
     $mainHost = Get-MainChromeHost; $lastLookup = Get-Date
     function Repair-Pairing {
         try { Repair-ChromePairing $mainHost } catch { Write-OpenLog "keeping Claude in Chrome paired failed: $($_.Exception.Message)" }
-        try { Repair-OpenWith } catch { Write-OpenLog "repairing the Open with entry failed: $($_.Exception.Message)" }
     }
     Repair-Pairing
 
@@ -620,8 +570,6 @@ function Invoke-Doctor {
     Say ('Launch alias:     ' + $(if (Test-Path (Get-LaunchAlias)) { 'ok' } else { 'missing' }))
     if ($package) {
         Say ('Regular data:     ' + $(if (Test-ClaudeDataMoved) { Join-Path $LocalAppData "Claude-Data\$($package.PackageFamilyName.ToLower())" } else { 'inside the app package' }))
-        $view = Join-Path $Root 'local'
-        Say ('Profiles see:     ' + $(if (Test-LocalViewNeeded) { "LocalAppData view $view ($(@(Get-ChildItem -LiteralPath $view -Force -ErrorAction SilentlyContinue).Count) folders)" } else { 'the real LocalAppData' }))
     }
     Say ('PowerShell mode:  ' + $ExecutionContext.SessionState.LanguageMode)
     Say ('Browser pairing:  ' + (Get-ChromePairing))
@@ -664,7 +612,6 @@ function Invoke-Uninstall {
     Assert-NotPackaged
     foreach ($p in Get-ProfileName) { $s = Get-Shortcut $p; if (Test-Path $s) { Remove-Item -LiteralPath $s -Force } }
     Repair-ChromePairing (Get-MainChromeHost)
-    Repair-OpenWith   # before the view it may point through goes
     $bin  = Join-Path $Root 'bin'
     $path = [MultiClaude.UserPath]::Get()
     $kept = @($path | Where-Object { [Environment]::ExpandEnvironmentVariables($_).TrimEnd('\') -ne $bin })
@@ -672,8 +619,8 @@ function Invoke-Uninstall {
     $kept = @((Join-Path $Root 'data'), @(Get-ProfileName | ForEach-Object { Get-OldDataDir $_ })) |
         ForEach-Object { $_ } | Where-Object { $_ -and (Test-Path $_) }
     # The multi-claude.cmd running this command lives in $Root, and cmd.exe fails if its batch file
-    # vanishes mid-run: delete the folders a moment after we exit. rd removes the view's junctions
-    # without following them. The data folder, with the sign-ins, stays, and $Root goes only if nothing
+    # vanishes mid-run: delete the folders a moment after we exit. rd removes the junctions of the
+    # LocalAppData view that versions up to 0.1.9 made in "local" without following them. The data folder, with the sign-ins, stays, and $Root goes only if nothing
     # else is left in it.
     if (Test-Path $Root) {
         $cmd   = Join-Path $env:windir 'System32\cmd.exe'

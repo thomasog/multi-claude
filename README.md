@@ -11,7 +11,7 @@ button. Like browser profiles, for Claude.
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 <br>
 ![Windows: supported](https://img.shields.io/badge/Windows-supported-0078D4)
-![macOS: beta](https://img.shields.io/badge/macOS-beta-555555)
+![macOS: supported](https://img.shields.io/badge/macOS-supported-000000)
 ![Linux: experimental](https://img.shields.io/badge/Linux-experimental-E95420)
 
 </div>
@@ -32,7 +32,7 @@ them next to each other, tell them apart by color.
 
 ## Requirements
 
-- **Windows 10 or 11** with Claude Desktop from [claude.ai/download](https://claude.ai/download).
+- **Windows 10 or 11** with Claude Desktop 3.1623 or later from [claude.ai/download](https://claude.ai/download).
 - **macOS** with Claude in `/Applications`.
 - **Linux** with the official Claude Desktop package for Ubuntu or Debian, and `python3`.
 
@@ -83,10 +83,10 @@ Colors: `green` (default) `blue` `purple` `red` `teal` `pink` `gray`, or any hex
 More: [how it works](docs/how-it-works.md) · [troubleshooting](docs/troubleshooting.md)
 
 > [!NOTE]
-> **On a Mac or Linux?** multi-claude was tested by hand on one Mac (macOS 27.2, Claude 4.4212,
-> November 2026) and has only run in CI on Linux. A short report helps a lot, even if everything
-> just worked: [macOS](https://github.com/thomasog/multi-claude/issues/new?template=macos_report.yml) ·
-> [Linux](https://github.com/thomasog/multi-claude/issues/new?template=linux_report.yml).
+> **On Linux?** multi-claude has only run in CI there so far. A short
+> [report](https://github.com/thomasog/multi-claude/issues/new?template=linux_report.yml) helps a lot,
+> even if everything just worked. Mac reports are welcome too:
+> [macOS](https://github.com/thomasog/multi-claude/issues/new?template=macos_report.yml).
 
 ## FAQ
 

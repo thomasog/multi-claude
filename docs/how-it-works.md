@@ -26,25 +26,13 @@ private copy (`%LOCALAPPDATA%\Packages\Claude_…\LocalCache`): Explorer can't s
 Profiles made before 0.1.3 lived there; `open` moves each one to its new folder the next time it
 starts while closed.
 
-On Windows, Claude Desktop 2.42304 and later move the regular Claude's data out of the app package,
-to `%LOCALAPPDATA%\Claude-Data\<package>`. 3.1623 and later keep a profile on the folder its
-`--user-data-dir` names, so profiles simply see the real LocalAppData. 2.42304 finds that folder from
-`LOCALAPPDATA` alone, so there a profile started plainly would open the regular Claude's folder
-instead of its own (and, with the regular Claude open, just hand over to it). On 2.42304, once that
-move has happened, `open` starts the profile with `LOCALAPPDATA` pointing at a view of the real
-folder, `%USERPROFILE%\.multi-claude\local`: one junction per folder of the real LocalAppData,
-except Claude's own (`Claude`, `Claude-*`, `Claude Nest`, `AnthropicClaude`) and, under `Packages`,
-Claude's package. Claude finds no `Claude-Data` there and keeps the profile's own folder, while
-everything the profile starts (MCP servers, Claude Code sessions, terminals) still finds its usual
-folders, such as the npm cache, through the junctions. A tool that creates a brand-new folder
-directly in LocalAppData while a profile runs creates it in the view. In the view's copy of Claude's
-package the profile keeps its own Claude in Chrome host; the watcher points the browsers back at the
-regular Claude, as for any profile, and puts Claude's "Open with" entry, which the profile writes
-with the alias it sees, back on the real one. `uninstall` removes the view's junctions, never what
-they point to.
-
-0.1.1 to 0.1.3 used a `\\?\C:\...` spelling of `LOCALAPPDATA` instead, which Claude treats as a share.
-npm can't work with that spelling, so MCP servers started through `npx` failed in profiles.
+On Windows, Claude Desktop 2.42304 and later keep the regular Claude's data in
+`%LOCALAPPDATA%\Claude-Data\<package>`, and 3.1623 and later keep a profile on the folder its
+`--user-data-dir` names, so profiles run with the real LocalAppData. Claude 2.42304 itself opened the
+regular Claude's folder in every profile; multi-claude 0.1.1 to 0.1.9 worked around it (a `\\?\`
+spelling of `LOCALAPPDATA` up to 0.1.3, then a view of LocalAppData made of junctions in
+`%USERPROFILE%\.multi-claude\local`). 0.2.0 dropped that workaround, so profiles need Claude 3.1623
+or later; `uninstall` still removes an old view's junctions, never what they point to.
 
 The watcher also checks which folder Claude's helper processes really use, and leaves the windows on
 the regular Claude button if it is not the profile's own.

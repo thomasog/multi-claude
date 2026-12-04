@@ -8,10 +8,20 @@ All notable changes are documented here. The format follows
 
 ### Changed
 
+- macOS is supported, no longer beta: profiles, launchers, Dock icons, per-profile Claude Code and
+  Claude's own updates have run on a Mac for weeks. Linux stays experimental.
+- Windows: profiles need Claude Desktop 3.1623 or later (the Microsoft Store and claude.ai have
+  served it since October).
 - Docs: how Claude's app updates behave with profiles open, on Windows and on macOS (tested on a Mac:
   launchers keep working after an update; an update waits until every Claude is quit).
 - Docs: skills and plugins added to a Claude account stay with that account; `--claude-code synced`
   shares only the skills kept in `~/.claude/skills` by hand.
+
+### Removed
+
+- Windows: the workaround for Claude Desktop 2.42304, which Claude 3.1623 fixed (anthropics/claude-code#103068):
+  the LocalAppData view in `%USERPROFILE%\.multi-claude\local`, the "Open with" repair, and the
+  `doctor` line "Profiles see". `uninstall` still clears a view left by an older version.
 
 ## [0.1.9] - 2026-11-09
 

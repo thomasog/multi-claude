@@ -105,7 +105,7 @@ Test 'unknown Claude Code mode exits 64' { Assert ((Invoke-Cli add $unused --cla
 Test 'missing Claude Code mode exits 64' { Assert ((Invoke-Cli add $unused --preview $tmp --claude-code) -eq 64) 'expected 64' }
 Test 'removing an unknown profile exits 1' { Assert ((Invoke-Cli remove $unused) -eq 1) 'expected 1' }
 Test 'package detection answers'    { Assert ([MultiClaude.Package]::IsPackaged() -is [bool]) 'expected a boolean' }
-Test 'ignores LOCALAPPDATA (a profile terminal sees a view or \\?\ form)' {
+Test 'ignores LOCALAPPDATA (a profile terminal an older version started sees another spelling)' {
     $saved = $env:LOCALAPPDATA
     try {
         foreach ($v in "\\?\$saved", (Join-Path $tmp 'not-local')) {
@@ -186,65 +186,9 @@ Test 'data folder of a helper command line' {
 Test 'who holds a browser pairing' {
     $Root = 'C:\Users\a\.multi-claude'
     Assert ((Get-ManifestHolder "$Root\data\Claude-Work\ChromeNativeHost\m.json") -eq 'Work') 'profile manifest'
-    Assert ((Get-ManifestHolder "$Root\local\Packages\Claude_x\LocalCache\Roaming\Claude-NativeHost\m.json") -eq '?') 'manifest in the view'
     Assert ($null -eq (Get-ManifestHolder 'C:\Users\a\AppData\Local\Packages\Claude_x\LocalCache\Roaming\Claude-NativeHost\m.json')) 'regular manifest'
     Assert ($null -eq (Get-ManifestHolder 'C:\Users\a\AppData\Local\Claude-Data\claude_x\ChromeNativeHost\m.json')) 'Claude-Data manifest'
     Assert ($null -eq (Get-ManifestHolder 'C:\Users\a\AppData\Local\Claude-3p\ChromeNativeHost\m.json')) 'Claude-3p manifest'
-}
-Test 'LocalAppData view mirrors folders but not Claude''s' {
-    $Root = Join-Path $tmp 'view-home'; $LocalAppData = Join-Path $tmp 'view-local'
-    foreach ($d in 'Claude', 'Claude-Data\claude_x', 'Claude-3p', 'AnthropicClaude', 'Claude Nest', 'claude-cli-nodejs', 'Microsoft\WindowsApps', 'npm-cache', 'Packages\Claude_x', 'Packages\Other_y') {
-        New-Item -ItemType Directory (Join-Path $LocalAppData $d) -Force | Out-Null
-    }
-    Set-Content (Join-Path $LocalAppData 'npm-cache\keep.txt') 'keep'
-    New-Item -ItemType Junction (Join-Path $LocalAppData 'Legacy') -Target (Join-Path $LocalAppData 'npm-cache') | Out-Null
-    # An older view whose Packages was a junction: syncing must not create links inside the real Packages.
-    New-Item -ItemType Directory (Join-Path $Root 'local') -Force | Out-Null
-    New-Item -ItemType Junction (Join-Path $Root 'local\Packages') -Target (Join-Path $LocalAppData 'Packages') | Out-Null
-    $view = Sync-LocalView
-    Assert (@(Get-ChildItem (Join-Path $LocalAppData 'Packages') -Force).Count -eq 2) 'the real Packages folder changed'
-    $packages = Get-Item (Join-Path $view 'Packages') -Force
-    Assert (-not ($packages.Attributes -band [IO.FileAttributes]::ReparsePoint)) 'Packages in the view should be a real folder'
-    Assert ((Test-Path (Join-Path $view 'Packages\Other_y')) -and -not (Test-Path (Join-Path $view 'Packages\Claude_x'))) 'Packages mirrored wrongly'
-    Assert ($view -eq (Join-Path $Root 'local')) "view at $view"
-    $names = @(Get-ChildItem -LiteralPath $view -Force | ForEach-Object Name)
-    foreach ($n in 'Microsoft', 'npm-cache', 'claude-cli-nodejs') {   # Packages is checked above
-        Assert ($names -contains $n) "$n missing"
-        Assert ((Get-Item -LiteralPath (Join-Path $view $n) -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) "$n is not a junction"
-    }
-    foreach ($n in 'Claude', 'Claude-Data', 'Claude-3p', 'AnthropicClaude', 'Claude Nest', 'Legacy') { Assert ($names -notcontains $n) "$n should stay out" }
-    Assert (Test-Path (Join-Path $view 'npm-cache\keep.txt')) 'junction does not resolve'
-    Assert ((Sync-LocalView) -eq $view) 'a second sync failed'
-    Clear-Tree $view
-    Assert (-not (Test-Path $view)) 'view not removed'
-    Assert ((Get-Content (Join-Path $LocalAppData 'npm-cache\keep.txt')) -eq 'keep') 'removing the view touched a target'
-}
-Test 'the LocalAppData view is used only for Claude 2.42304 once its data moved' {
-    $LocalAppData = Join-Path $tmp 'gate-local'
-    New-Item -ItemType Directory (Join-Path $LocalAppData 'Claude-Data\claude_x') -Force | Out-Null
-    $cases = [ordered]@{ '2.42304.2.0' = $true; '3.1623.0.0' = $false; '3.2000.1.0' = $false }
-    try {
-        foreach ($v in $cases.Keys) {
-            $script:ClaudePackage = [pscustomobject]@{ Version = $v; PackageFamilyName = 'Claude_x' }
-            Assert ([bool](Test-LocalViewNeeded) -eq $cases[$v]) "Claude $v"
-        }
-        Remove-Item (Join-Path $LocalAppData 'Claude-Data') -Recurse -Force
-        $script:ClaudePackage = [pscustomobject]@{ Version = '2.42304.2.0'; PackageFamilyName = 'Claude_x' }
-        Assert (-not (Test-LocalViewNeeded)) 'not moved yet'
-    } finally { $script:ClaudePackage = $null }
-}
-Test 'Open with entry is pointed back from the view to the real alias' {
-    $Root = 'C:\Users\a\.multi-claude'; $LocalAppData = 'C:\Users\a\AppData\Local'
-    $key = "HKCU:\Software\multi-claude-tests-$([guid]::NewGuid())"
-    New-Item -Path $key -Force | Out-Null
-    try {
-        Set-Item -Path $key -Value "`"$Root\local\Microsoft\WindowsApps\Claude_x\claude-desktop.exe`" `"%1`""
-        Repair-OpenWith $key
-        Assert ((Get-Item $key).GetValue('') -eq "`"$LocalAppData\Microsoft\WindowsApps\Claude_x\claude-desktop.exe`" `"%1`"") "got $((Get-Item $key).GetValue(''))"
-        Set-Item -Path $key -Value '"C:\elsewhere\claude-desktop.exe" "%1"'
-        Repair-OpenWith $key
-        Assert ((Get-Item $key).GetValue('') -eq '"C:\elsewhere\claude-desktop.exe" "%1"') 'an unrelated entry was changed'
-    } finally { Remove-Item -Path $key -Recurse -Force }
 }
 Test 'data moves to another drive letter by copying' {
     $letter = [char[]](90..71) | ForEach-Object { "$($_):" } | Where-Object { -not (Test-Path "$_\") } | Select-Object -First 1

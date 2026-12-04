@@ -1,5 +1,5 @@
 name: macOS test report
-description: multi-claude was tested by hand on one Mac so far. A report from yours helps a lot, even if everything just worked.
+description: How multi-claude works on your Mac, whether something broke or everything just worked.
 labels: [macos]
 body:
   - type: input

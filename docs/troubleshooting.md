@@ -39,13 +39,12 @@ its shortcut: its data moves to `%USERPROFILE%\.multi-claude\data\Claude-<name>`
 
 **Windows: MCP servers don't connect in a profile (npx shows `\\?\C:\...` or "Maximum call stack size exceeded").**
 multi-claude 0.1.1 to 0.1.3 started profiles with `LOCALAPPDATA` written as `\\?\C:\...`, which npm
-can't handle. Update multi-claude, quit the profile (also from the tray) and open it from its
-shortcut. `multi-claude doctor` shows `Profiles see: LocalAppData view ...`.
+can't handle. Update multi-claude and Claude, quit the profile (also from the tray) and open it from
+its shortcut.
 
-**Windows: in a profile, `LOCALAPPDATA` is `%USERPROFILE%\.multi-claude\local`.**
-That is the view described in [How it works](how-it-works.md), used with Claude 2.42304 only: the same
-folders, reached through junctions. Updating Claude to 3.1623 or later ends it at the profile's next
-start. To get the real folder in a script, use `[Environment]::GetFolderPath('LocalApplicationData')`.
+**Windows: a profile opens the regular Claude's account.**
+Check `multi-claude doctor`: profiles need Claude Desktop 3.1623 or later. Update Claude, quit every
+Claude (also from the tray) and open the profile from its shortcut.
 
 **Windows: CS1069 mentioning `System.Drawing.Primitives` during installation.**
 Older installers referenced only the .NET Framework drawing assembly, which fails in PowerShell 7.
