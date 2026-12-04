@@ -620,8 +620,8 @@ function Invoke-Uninstall {
         ForEach-Object { $_ } | Where-Object { $_ -and (Test-Path $_) }
     # The multi-claude.cmd running this command lives in $Root, and cmd.exe fails if its batch file
     # vanishes mid-run: delete the folders a moment after we exit. rd removes the junctions of the
-    # LocalAppData view that versions up to 0.1.9 made in "local" without following them. The data folder, with the sign-ins, stays, and $Root goes only if nothing
-    # else is left in it.
+    # LocalAppData view that versions up to 0.1.9 made in "local" without following them. The data
+    # folder, with the sign-ins, stays, and $Root goes only if nothing else is left in it.
     if (Test-Path $Root) {
         $cmd   = Join-Path $env:windir 'System32\cmd.exe'
         $clean = ('app', 'bin', 'profiles', 'local' | ForEach-Object { "rd /s /q `"$(Join-Path $Root $_)`" 2>nul" }) -join ' & '
