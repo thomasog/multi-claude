@@ -34,6 +34,12 @@ spelling of `LOCALAPPDATA` up to 0.1.3, then a view of LocalAppData made of junc
 `%USERPROFILE%\.multi-claude\local`). 0.2.0 dropped that workaround, so profiles need Claude 3.1623
 or later; `uninstall` still removes an old view's junctions, never what they point to.
 
+Without the Store app, Windows profiles use the classic install (Squirrel, in
+`%LOCALAPPDATA%\AnthropicClaude`): `open` starts the `claude.exe` in its newest `app-<version>`
+folder, found again at every launch, so profiles follow Claude's own updates. Its logo is the icon
+inside that `claude.exe`, and the regular Claude's browser manifest is in
+`%APPDATA%\Claude\ChromeNativeHost`.
+
 The watcher also checks which folder Claude's helper processes really use, and leaves the windows on
 the regular Claude button if it is not the profile's own.
 

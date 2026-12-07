@@ -210,10 +210,22 @@ namespace MultiClaude {
     public static class Icon {
         static readonly int[] Sizes = { 16, 20, 24, 32, 40, 48, 64, 96, 128, 256 };
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint PrivateExtractIcons(string file, int index, int width, int height, IntPtr[] icons, uint[] ids, uint count, uint flags);
+        [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr icon);
+
+        // The logo: a PNG (the Store app ships one) or the 256 px icon of an .exe (the classic install's claude.exe).
+        static Bitmap Load(string source) {
+            if (!source.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return new Bitmap(source);
+            var icons = new IntPtr[1]; var ids = new uint[1];
+            if (PrivateExtractIcons(source, 0, 256, 256, icons, ids, 1, 0) != 1 || icons[0] == IntPtr.Zero) throw new InvalidDataException("No icon in " + source);
+            try { using (var icon = System.Drawing.Icon.FromHandle(icons[0])) return icon.ToBitmap(); }
+            finally { DestroyIcon(icons[0]); }
+        }
+
         // Every colored pixel takes the target hue; saturation and brightness are scaled so the logo's
         // own brand color lands exactly on the target. Near-white pixels (the glyph) stay light.
-        public static Bitmap Recolor(string sourcePng, Color target) {
-            var bitmap = new Bitmap(sourcePng);
+        public static Bitmap Recolor(string source, Color target) {
+            var bitmap = Load(source);
             var argb = new Bitmap(bitmap.Width, bitmap.Height, PixelFormat.Format32bppArgb);
             using (var g = Graphics.FromImage(argb)) g.DrawImage(bitmap, 0, 0, bitmap.Width, bitmap.Height);
             bitmap.Dispose();

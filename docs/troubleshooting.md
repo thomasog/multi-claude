@@ -22,9 +22,10 @@ browser's entry points at; opening a profile from its launcher keeps it on your 
 Only one app can own a global shortcut. In the profile's settings, turn its shortcut off or change it.
 
 **Windows: "Claude Desktop was not found" although Claude is installed.**
-You probably have the older installer's Claude, in `%LOCALAPPDATA%\AnthropicClaude`. multi-claude
-works with the current app, which both the Microsoft Store and
-[claude.ai/download](https://claude.ai/download) install. Install it from there.
+multi-claude looks for the current app, which both the Microsoft Store and
+[claude.ai/download](https://claude.ai/download) install, and then for the classic install in
+`%LOCALAPPDATA%\AnthropicClaude`. `multi-claude doctor` says which one it found. If it finds neither,
+install Claude from there.
 
 **Windows: "this one runs inside an app package".**
 The terminal was started by a packaged app, where Windows redirects file writes, so shortcuts would

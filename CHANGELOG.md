@@ -6,6 +6,14 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Windows: the classic Claude Desktop install (Squirrel, in `%LOCALAPPDATA%\AnthropicClaude`) works
+  when the Store app is not installed. Profiles start the `claude.exe` of its newest `app-<version>`
+  folder, icons are recolored from that file's own icon, the watcher recognizes its processes, and
+  Claude in Chrome stays on the regular Claude's manifest in `%APPDATA%\Claude\ChromeNativeHost`.
+  `doctor` says which install it found. The Store app still comes first when both are there.
+
 ## [0.2.0] - 2026-12-04
 
 ### Changed

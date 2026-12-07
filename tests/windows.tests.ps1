@@ -69,6 +69,11 @@ Test 'ico has 10 PNG frames, 16 to 256 px' {
     Assert ([BitConverter]::ToInt16($b, 2) -eq 1 -and [BitConverter]::ToInt16($b, 4) -eq 10) 'bad ICO header'
     Assert ($b[6] -eq 16 -and $b[6 + 9 * 16] -eq 0) 'first frame should be 16 px, last 256 px'
 }
+Test 'recolor reads the logo from the icon of an .exe (the classic install has no PNG)' {
+    $out = [MultiClaude.Icon]::Recolor((Join-Path $env:windir 'System32\charmap.exe'), [Drawing.Color]::Green)
+    Assert ($out.Width -eq 256 -and $out.Height -eq 256) "got $($out.Width)x$($out.Height)"
+    $out.Dispose()
+}
 
 Write-Host 'shortcut'
 Test 'AppUserModelID round-trips on a .lnk' {
@@ -189,6 +194,48 @@ Test 'who holds a browser pairing' {
     Assert ($null -eq (Get-ManifestHolder 'C:\Users\a\AppData\Local\Packages\Claude_x\LocalCache\Roaming\Claude-NativeHost\m.json')) 'regular manifest'
     Assert ($null -eq (Get-ManifestHolder 'C:\Users\a\AppData\Local\Claude-Data\claude_x\ChromeNativeHost\m.json')) 'Claude-Data manifest'
     Assert ($null -eq (Get-ManifestHolder 'C:\Users\a\AppData\Local\Claude-3p\ChromeNativeHost\m.json')) 'Claude-3p manifest'
+}
+Test 'classic install: the newest app folder Squirrel has not retired, and the Store app first' {
+    $LocalAppData = Join-Path $tmp 'classic-local'; $classic = Join-Path $LocalAppData 'AnthropicClaude'
+    try {
+        $script:ClaudePackage = [pscustomobject]@{ Version = '3.1623.0'; InstallLocation = 'C:\pkg'; PackageFamilyName = 'Claude_x' }
+        Assert ($null -eq (Get-ClaudeInstall)) 'found a Claude where there is none'
+        foreach ($v in '9.0.0', '10.2.1', '99.0.0', 'old') {
+            New-Item -ItemType Directory (Join-Path $classic "app-$v") -Force | Out-Null
+            Set-Content (Join-Path $classic "app-$v\claude.exe") ''
+        }
+        Set-Content (Join-Path $classic 'app-99.0.0\.dead') ''
+        $install = Get-ClaudeInstall
+        Assert ($install.Classic -and $install.Version -eq '10.2.1') "picked $($install.Version)"
+        Assert ($install.Executable -eq (Join-Path $classic 'app-10.2.1\claude.exe') -and $install.Logo -eq $install.Executable) "starts $($install.Executable)"
+        $alias = Join-Path $LocalAppData 'Microsoft\WindowsApps\claude-desktop.exe'
+        New-Item -ItemType Directory (Split-Path $alias) -Force | Out-Null; Set-Content $alias ''
+        $install = Get-ClaudeInstall
+        Assert (-not $install.Classic -and $install.Executable -eq $alias -and $install.Version -eq '3.1623.0') 'the Store app did not come first'
+    } finally { $script:ClaudePackage = $null }
+}
+Test 'classic install: its main processes count, its helpers and other claude.exe files do not' {
+    $app = 'C:\Users\a\AppData\Local\AnthropicClaude\app-18.2.0'
+    function Get-CimInstance {
+        [pscustomobject]@{ ProcessId = 1; ExecutablePath = "$app\claude.exe"; CommandLine = 'claude.exe' }
+        [pscustomobject]@{ ProcessId = 2; ExecutablePath = "$app\claude.exe"; CommandLine = 'claude.exe --user-data-dir="C:\Users\a\.multi-claude\data\Claude-Work"' }
+        [pscustomobject]@{ ProcessId = 3; ExecutablePath = "$app\claude.exe"; CommandLine = 'claude.exe --type=renderer' }
+        [pscustomobject]@{ ProcessId = 4; ExecutablePath = "$app\resources\claude.exe"; CommandLine = 'claude.exe' }
+        [pscustomobject]@{ ProcessId = 5; ExecutablePath = 'C:\Users\a\.local\bin\claude.exe'; CommandLine = 'claude.exe' }
+        [pscustomobject]@{ ProcessId = 6; ExecutablePath = 'C:\Program Files\WindowsApps\Claude_1.0_x64__x\app\Claude.exe'; CommandLine = 'Claude.exe' }
+    }
+    $got = (Get-ClaudeMainProcess | ForEach-Object ProcessId) -join ','
+    Assert ($got -eq '1,2,6') "got $got"
+}
+Test 'classic install: the regular Claude''s browser manifest is in Claude\ChromeNativeHost' {
+    $LocalAppData = Join-Path $tmp 'host-local'; $saved = $env:APPDATA
+    try {
+        $env:APPDATA = Join-Path $tmp 'host-roaming'
+        Assert ($null -eq (Get-MainChromeHost)) 'found a manifest where there is none'
+        $manifest = Join-Path $env:APPDATA 'Claude\ChromeNativeHost\com.anthropic.claude_browser_extension.json'
+        New-Item -ItemType Directory (Split-Path $manifest) -Force | Out-Null; Set-Content $manifest '{}'
+        Assert ((Get-MainChromeHost) -eq $manifest) "got $(Get-MainChromeHost)"
+    } finally { $env:APPDATA = $saved }
 }
 Test 'data moves to another drive letter by copying' {
     $letter = [char[]](90..71) | ForEach-Object { "$($_):" } | Where-Object { -not (Test-Path "$_\") } | Select-Object -First 1
@@ -370,7 +417,7 @@ Test 'Claude Code: add keeps a profile''s mode, and new profiles get their own' 
     } finally { $script:ClaudePackage = $null }
 }
 
-if (Get-AppxPackage -Name Claude -ErrorAction SilentlyContinue) {
+if (Get-ClaudeInstall) {
     Write-Host 'live (Claude Desktop installed)'
     Test 'add --preview builds icon and stamped shortcut' {
         Assert ((Invoke-Cli add Demo --color teal --preview $tmp) -eq 0) 'add failed'
@@ -379,8 +426,9 @@ if (Get-AppxPackage -Name Claude -ErrorAction SilentlyContinue) {
     }
     Test 'doctor --selftest tags a real window' { Assert ((Invoke-Cli doctor --selftest) -eq 0) 'self-test failed' }
     Test 'open moves data out of the package copy' {
-        $family = (Get-AppxPackage -Name Claude | Select-Object -First 1).PackageFamilyName
-        $home2  = Join-Path $tmp 'pkg-home'; $local2 = Join-Path $tmp 'pkg-local'
+        $family = (Get-AppxPackage -Name Claude -ErrorAction SilentlyContinue | Select-Object -First 1).PackageFamilyName
+        if (-not $family) { Write-Host '       (not the Store app, skipped)'; return }
+        $home2= Join-Path $tmp 'pkg-home'; $local2 = Join-Path $tmp 'pkg-local'
         $old    = Join-Path $local2 "Packages\$family\LocalCache\Local\Claude-Pkg"
         New-Item -ItemType Directory (Join-Path $home2 '.multi-claude\profiles\Pkg'), $old -Force | Out-Null
         Set-Content (Join-Path $old 'Local State') 'pkg'

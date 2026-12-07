@@ -263,7 +263,26 @@ function Get-ClaudePackage {
     if (-not $script:ClaudePackage) { $script:ClaudePackage = Get-AppxPackage -Name Claude -ErrorAction SilentlyContinue | Select-Object -First 1 }
     $script:ClaudePackage
 }
-function Get-LaunchAlias            { Join-Path $LocalAppData 'Microsoft\WindowsApps\claude-desktop.exe' }
+# The Claude to start and its logo: the Store app (MSIX) through its launch alias, or else the classic
+# install (Squirrel, in %LOCALAPPDATA%\AnthropicClaude), whose newest app-<version> folder that Squirrel
+# has not retired (.dead) holds the app. $null if neither is installed.
+function Get-ClaudeInstall {
+    $package = Get-ClaudePackage
+    $alias   = Join-Path $LocalAppData 'Microsoft\WindowsApps\claude-desktop.exe'
+    if ($package -and (Test-Path $alias)) {
+        return [pscustomobject]@{
+            Classic = $false; Version = [string]$package.Version; Executable = $alias
+            Logo    = Join-Path $package.InstallLocation 'Assets\Square44x44Logo.targetsize-256_altform-unplated.png'
+        }
+    }
+    $app = Get-ChildItem (Join-Path $LocalAppData 'AnthropicClaude') -Directory -Filter 'app-*' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^app-\d+(\.\d+){1,3}$' -and (Test-Path (Join-Path $_.FullName 'claude.exe')) -and -not (Test-Path (Join-Path $_.FullName '.dead')) } |
+        Sort-Object { [version]$_.Name.Substring(4) } | Select-Object -Last 1
+    if ($app) {
+        $exe = Join-Path $app.FullName 'claude.exe'
+        [pscustomobject]@{ Classic = $true; Version = $app.Name.Substring(4); Executable = $exe; Logo = $exe }
+    }
+}
 function Get-ProfileName           { @(Get-ChildItem (Join-Path $Root 'profiles') -Directory -ErrorAction SilentlyContinue | ForEach-Object Name) }
 
 function Import-Interop {
@@ -283,7 +302,7 @@ function Assert-NotPackaged {
 # The app's main processes only: not its helpers (--type=), not Claude Code's own claude.exe.
 function Get-ClaudeMainProcess {
     @(Get-CimInstance Win32_Process -Filter "Name='Claude.exe'" |
-        Where-Object { $_.ExecutablePath -like '*\WindowsApps\Claude_*' -and $_.CommandLine -notmatch '--type=' })
+        Where-Object { $_.ExecutablePath -match '\\WindowsApps\\Claude_|\\AnthropicClaude\\app-[^\\]+\\claude\.exe$' -and $_.CommandLine -notmatch '--type=' })
 }
 
 # Claude in Chrome: each browser finds Claude through one registry entry per user, and every Claude
@@ -295,7 +314,8 @@ function Get-BrowserKey([string]$browser) { "HKCU:\Software\$($Browsers[$browser
 $ProfileHostPath = '\\Claude-([A-Za-z0-9-]+)\\ChromeNativeHost\\'
 
 # The regular Claude's own manifest, as Claude itself registers it: the Store app keeps it in its
-# package's redirected AppData, other installs in %APPDATA%. $null if it never paired with a browser.
+# package's redirected AppData, other installs in %APPDATA% (the classic install in Claude\ChromeNativeHost).
+# $null if it never paired with a browser.
 function Get-MainChromeHost {
     $file    = 'com.anthropic.claude_browser_extension.json'
     $package = Get-ClaudePackage
@@ -304,7 +324,7 @@ function Get-MainChromeHost {
         $env:APPDATA
     )
     $candidates = foreach ($dir in $roaming | Where-Object { $_ }) {
-        Join-Path $dir "Claude-NativeHost\$file"
+        Join-Path $dir "Claude-NativeHost\$file"; Join-Path $dir "Claude\ChromeNativeHost\$file"
     }
     $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
@@ -368,9 +388,9 @@ function Invoke-Add {
     }
     $hex = if ($Palette.Contains($Color.ToLower())) { $Palette[$Color.ToLower()] } else { $Color.TrimStart('#') }
     if ($hex -notmatch '^[0-9A-Fa-f]{6}$') { Fail "Unknown color '$Color'. Use $($Palette.Keys -join ', ') or a hex value like C0392B." 64 }
-    $package = Get-ClaudePackage
-    if (-not $package -or -not (Test-Path (Get-LaunchAlias))) { Fail $NotFound }
-    $logo = Join-Path $package.InstallLocation 'Assets\Square44x44Logo.targetsize-256_altform-unplated.png'
+    $install = Get-ClaudeInstall
+    if (-not $install) { Fail $NotFound }
+    $logo = $install.Logo
     if (-not (Test-Path $logo)) { Fail "Claude's logo was not found in its package: $logo" }
     Import-Interop
     if (-not $Preview) {
@@ -490,8 +510,9 @@ function Invoke-Open {
         }
     } finally { if ($owned) { $moveLock.ReleaseMutex() }; $moveLock.Dispose() }
 
-    if (-not (Test-Path (Get-LaunchAlias))) { Write-OpenLog $NotFound; Fail $NotFound }
-    $alias = Get-LaunchAlias; $inherited = $env:LOCALAPPDATA
+    $install = Get-ClaudeInstall
+    if (-not $install) { Write-OpenLog $NotFound; Fail $NotFound }
+    $alias = $install.Executable; $inherited = $env:LOCALAPPDATA
     $env:LOCALAPPDATA = $LocalAppData
     # Its own Claude Code folder, if it has one: Claude and the Code tab both follow the variable.
     $codeDir = Join-Path $dataDir '.claude'
@@ -566,9 +587,14 @@ function Invoke-Open {
 function Invoke-Doctor {
     $package = Get-ClaudePackage
     Say "multi-claude $Version"
-    Say ('Claude Desktop:   ' + $(if ($package) { $package.Version } else { 'not found - https://claude.ai/download' }))
-    Say ('Launch alias:     ' + $(if (Test-Path (Get-LaunchAlias)) { 'ok' } else { 'missing' }))
-    if ($package) {
+    $install = Get-ClaudeInstall
+    if ($install -and $install.Classic) {
+        Say "Claude Desktop:   $($install.Version) (classic install, $(Split-Path $install.Executable))"
+    } else {
+        Say ('Claude Desktop:   ' + $(if ($package) { $package.Version } else { 'not found - https://claude.ai/download' }))
+        Say ('Launch alias:     ' + $(if ($install) { 'ok' } else { 'missing' }))
+    }
+    if ($package -and -not ($install -and $install.Classic)) {
         Say ('Regular data:     ' + $(if (Test-ClaudeDataMoved) { Join-Path $LocalAppData "Claude-Data\$($package.PackageFamilyName.ToLower())" } else { 'inside the app package' }))
     }
     Say ('PowerShell mode:  ' + $ExecutionContext.SessionState.LanguageMode)

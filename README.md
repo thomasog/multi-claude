@@ -32,7 +32,8 @@ them next to each other, tell them apart by color.
 
 ## Requirements
 
-- **Windows 10 or 11** with Claude Desktop 3.1623 or later from [claude.ai/download](https://claude.ai/download).
+- **Windows 10 or 11** with Claude Desktop 3.1623 or later from [claude.ai/download](https://claude.ai/download),
+  or the classic install in `%LOCALAPPDATA%\AnthropicClaude`.
 - **macOS** with Claude in `/Applications`.
 - **Linux** with the official Claude Desktop package for Ubuntu or Debian, and `python3`.
 
