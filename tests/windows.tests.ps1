@@ -216,7 +216,8 @@ Test 'classic install: the newest app folder Squirrel has not retired, and the S
 }
 Test 'classic install: its main processes count, its helpers and other claude.exe files do not' {
     $app = 'C:\Users\a\AppData\Local\AnthropicClaude\app-18.2.0'
-    function Get-CimInstance {
+    # Get-CimInstance replaced in this test's scope only (Set-Item, so the linter doesn't take it for a redefinition).
+    Set-Item function:Get-CimInstance {
         [pscustomobject]@{ ProcessId = 1; ExecutablePath = "$app\claude.exe"; CommandLine = 'claude.exe' }
         [pscustomobject]@{ ProcessId = 2; ExecutablePath = "$app\claude.exe"; CommandLine = 'claude.exe --user-data-dir="C:\Users\a\.multi-claude\data\Claude-Work"' }
         [pscustomobject]@{ ProcessId = 3; ExecutablePath = "$app\claude.exe"; CommandLine = 'claude.exe --type=renderer' }
@@ -228,7 +229,8 @@ Test 'classic install: its main processes count, its helpers and other claude.ex
     Assert ($got -eq '1,2,6') "got $got"
 }
 Test 'classic install: the regular Claude''s browser manifest is in Claude\ChromeNativeHost' {
-    $LocalAppData = Join-Path $tmp 'host-local'; $saved = $env:APPDATA
+    # Get-MainChromeHost reads $LocalAppData: a fake one keeps the Store app's own manifest on this PC out.
+    Set-Variable LocalAppData (Join-Path $tmp 'host-local'); $saved = $env:APPDATA
     try {
         $env:APPDATA = Join-Path $tmp 'host-roaming'
         Assert ($null -eq (Get-MainChromeHost)) 'found a manifest where there is none'
