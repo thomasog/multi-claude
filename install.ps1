@@ -57,8 +57,10 @@
 
     # Not fatal: the command installs either way (as on macOS and Linux), and `add` checks again. Some
     # PowerShell 7 setups can't load the Appx module at all, which would look the same here.
+    # GetFolderPath gives '' when the folder doesn't exist (Windows PowerShell 5.1), so check it first.
+    $localData   = [Environment]::GetFolderPath('LocalApplicationData')
     $claudeFound = [bool](Get-AppxPackage -Name Claude -ErrorAction SilentlyContinue) -or
-        (Test-Path (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'AnthropicClaude\app-*\claude.exe'))
+        ($localData -and (Test-Path (Join-Path $localData 'AnthropicClaude\app-*\claude.exe')))
     if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
         return Show-Failure "PowerShell runs in $($ExecutionContext.SessionState.LanguageMode) mode here (usually a company policy), so multi-claude can't work on this PC."
     }
