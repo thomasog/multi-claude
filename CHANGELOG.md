@@ -6,6 +6,10 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- macOS: Claude installed in `~/Applications` works when it is not in `/Applications`.
+
 ## [0.2.1] - 2026-12-07
 
 ### Added

@@ -10,6 +10,8 @@ set -euo pipefail
 VERSION=0.2.1
 HERE=${0:A:h}
 CLAUDE_APP=${MULTI_CLAUDE_CLAUDE_APP:-/Applications/Claude.app}   # the override is for the tests
+# Not in /Applications: try the user's own Applications folder.
+[[ -n ${MULTI_CLAUDE_CLAUDE_APP:-} || -d $CLAUDE_APP ]] || CLAUDE_APP=$HOME/Applications/Claude.app
 APPS=$HOME/Applications
 BUNDLE_PREFIX=io.github.thomasog.multi-claude
 NOT_FOUND="Claude Desktop was not found. Install it from https://claude.ai/download"

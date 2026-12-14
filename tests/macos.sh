@@ -88,6 +88,13 @@ if command -v iconutil >/dev/null && [[ -x /usr/libexec/PlistBuddy ]]; then
 '       "<key>CFBundleIdentifier</key><string>$2</string>" "<key>CFBundleIconFile</key><string>electron</string>"       > "$1/Contents/Info.plist"
   }
   plist "$MULTI_CLAUDE_CLAUDE_APP" com.anthropic.claudefordesktop
+  if [[ -d /Applications/Claude.app ]]; then
+    print '  skip Claude in ~/Applications (Claude is in /Applications on this Mac)'
+  else
+    mkdir -p "$HOME/Applications"; cp -R "$MULTI_CLAUDE_CLAUDE_APP" "$HOME/Applications/Claude.app"
+    check 'finds Claude in ~/Applications'    '! grep -q "not found" <<<"$(env -u MULTI_CLAUDE_CLAUDE_APP zsh "$cli" doctor)"'
+    rm -rf "$HOME/Applications/Claude.app"
+  fi
   app="$HOME/Applications/Claude Work.app"
   # On failure, show what add printed: this is the only place the whole macOS add path runs.
   check 'add builds the launcher'             'out=$(zsh "$cli" add Work --color blue 2>&1) || { print -r -- "$out"; false; } && [[ -d $app ]]'
