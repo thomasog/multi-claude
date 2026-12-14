@@ -6,9 +6,12 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-14
+
 ### Added
 
 - macOS: Claude installed in `~/Applications` works when it is not in `/Applications`.
+  Thanks @pikelet.
 
 ## [0.2.1] - 2026-12-07
 
@@ -229,7 +232,8 @@ All notable changes are documented here. The format follows
 - Installers that download a versioned release and verify it against the SHA-256 written into them,
   with build provenance attestations, and offer to add a profile with a color picker.
 
-[Unreleased]: https://github.com/thomasog/multi-claude/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/thomasog/multi-claude/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/thomasog/multi-claude/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/thomasog/multi-claude/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/thomasog/multi-claude/compare/v0.1.9...v0.2.0
 [0.1.9]: https://github.com/thomasog/multi-claude/compare/v0.1.8...v0.1.9
