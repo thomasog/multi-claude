@@ -1,7 +1,7 @@
 # Security
 
-multi-claude creates launchers and icons for your user, adds itself to your user PATH on Windows, and keeps the
-browsers' Claude in Chrome entry (a registry key on Windows, a JSON manifest on macOS and Linux)
+multi-claude creates launchers and icons for your user, adds itself to your user PATH on Windows (a
+link in `~/.local/bin` on macOS and Linux), and on Windows keeps the browsers' Claude in Chrome entry
 pointed at your regular Claude. It never reads, copies or sends credentials, and it never modifies
 Claude Desktop. Each profile's sign-in lives in its own data folder, managed by Claude itself.
 

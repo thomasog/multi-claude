@@ -14,7 +14,7 @@ reads sign-ins or contacts Anthropic. [AGENTS.md](AGENTS.md#scope) has the full 
 install.ps1, install.sh   one-line installers (versioned download + SHA-256 check)
 src/windows/              multi-claude.ps1 (CLI), MultiClaude.cs (taskbar, shortcut and icon interop)
                           and Import-Interop.ps1 (compiles it on Windows PowerShell and PowerShell 7)
-src/macos/                multi-claude (zsh CLI) and recolor.js (Core Image)
+src/macos/                multi-claude (zsh CLI) and recolor.js (JavaScript for Automation)
 src/linux/                multi-claude (bash CLI) and recolor.py (standard-library PNG recolor)
 tests/                    one suite per system; none needs Claude installed
 docs/                     how it works, troubleshooting
@@ -45,8 +45,8 @@ all three systems.
 ## Releasing
 
 1. Move the `[Unreleased]` notes in `CHANGELOG.md` under a new heading such as
-   `## [0.2.0] - 2026-11-01`, and update the compare links at the bottom.
+   `## [X.Y.Z] - YYYY-MM-DD`, and update the compare links at the bottom.
 2. Set the same version in `src/windows/multi-claude.ps1`, `src/macos/multi-claude` and
    `src/linux/multi-claude`.
-3. Push a tag such as `v0.2.0`. The release workflow runs the tests, checks the versions, stamps the
+3. Push a tag such as `vX.Y.Z`. The release workflow runs the tests, checks the versions, stamps the
    installers with the version and checksums, and publishes the release with provenance.

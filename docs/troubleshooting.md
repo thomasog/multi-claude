@@ -25,7 +25,7 @@ Only one app can own a global shortcut. In the profile's settings, turn its shor
 multi-claude looks for the current app, which both the Microsoft Store and
 [claude.ai/download](https://claude.ai/download) install, and then for the classic install in
 `%LOCALAPPDATA%\AnthropicClaude`. `multi-claude doctor` says which one it found. If it finds neither,
-install Claude from there.
+install Claude from [claude.ai/download](https://claude.ai/download).
 
 **Windows: "this one runs inside an app package".**
 The terminal was started by a packaged app, where Windows redirects file writes, so shortcuts would
@@ -44,7 +44,7 @@ can't handle. Update multi-claude and Claude, quit the profile (also from the tr
 its shortcut.
 
 **Windows: a profile opens the regular Claude's account.**
-Check `multi-claude doctor`: profiles need Claude Desktop 3.1623 or later. Update Claude, quit every
+`multi-claude doctor` shows Claude's version: profiles need 3.1623 or later. Update Claude, quit every
 Claude (also from the tray) and open the profile from its shortcut.
 
 **Windows: CS1069 mentioning `System.Drawing.Primitives` during installation.**
@@ -64,6 +64,10 @@ The log is at `%USERPROFILE%\.multi-claude\profiles\<name>\open.log`.
 
 **Windows: the pinned button lost its color.**
 Unpin it, open the profile from the Start menu, and pin the running button again.
+
+**macOS: "Claude Desktop was not found" although Claude is installed.**
+multi-claude looks for `Claude.app` in `/Applications`, then in `~/Applications`. Move it to one of
+those folders.
 
 **macOS: the colored icon doesn't stay in the Dock while its profile runs.**
 The launcher was made before 0.1.6. Run `multi-claude add <name> --color <color>` again to rebuild it.
