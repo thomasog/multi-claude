@@ -6,6 +6,12 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows: a profile gets its own taskbar button when the user folder has a space in its name. Claude's
+  crash handler quotes the whole `--user-data-dir` argument there, and multi-claude read it only up to
+  the space (#27). Thanks @Mad27794.
+
 ## [0.2.2] - 2026-12-14
 
 ### Added

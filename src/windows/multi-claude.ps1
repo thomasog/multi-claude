@@ -367,9 +367,10 @@ function Get-UsedDataDir([uint32[]]$parents) {
         Where-Object { $parents -contains $_.ParentProcessId -and $_.CommandLine -match '--type=' } |
         ForEach-Object { Get-DataDirArgument $_.CommandLine } | Sort-Object -Unique
 }
-# The --user-data-dir value of a command line, quoted or not.
+# The --user-data-dir value of a command line: value quoted, whole argument quoted (crashpad-handler,
+# when the path has a space) or not quoted at all.
 function Get-DataDirArgument([string]$commandLine) {
-    if ($commandLine -match '--user-data-dir=(?:"([^"]+)"|(\S+))') { "$($Matches[1])$($Matches[2])".TrimEnd('\') }
+    if ($commandLine -match '"--user-data-dir=([^"]+)"|--user-data-dir=(?:"([^"]+)"|(\S+))') { "$($Matches[1])$($Matches[2])$($Matches[3])".TrimEnd('\') }
 }
 function Get-OpenArgument([string]$n) {
     $powershell = Join-Path $env:windir 'System32\WindowsPowerShell\v1.0\powershell.exe'

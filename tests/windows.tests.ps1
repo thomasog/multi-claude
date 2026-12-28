@@ -186,6 +186,7 @@ Test 'a name in another case is the existing profile, for add too' {
 Test 'data folder of a helper command line' {
     Assert ((Get-DataDirArgument 'x --type=gpu --user-data-dir="C:\A B\Claude-W" --x') -eq 'C:\A B\Claude-W') 'quoted'
     Assert ((Get-DataDirArgument 'x --type=crashpad --user-data-dir=C:\a\Claude-W\ /prefetch') -eq 'C:\a\Claude-W') 'unquoted'
+    Assert ((Get-DataDirArgument 'x --type=crashpad-handler "--user-data-dir=C:\A B\Claude-W" /prefetch:4') -eq 'C:\A B\Claude-W') 'whole argument quoted'
     Assert ($null -eq (Get-DataDirArgument 'x --type=gpu')) 'none'
 }
 Test 'who holds a browser pairing' {
