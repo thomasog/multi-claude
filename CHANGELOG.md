@@ -10,7 +10,12 @@ All notable changes are documented here. The format follows
 
 - Windows: a profile gets its own taskbar button when the user folder has a space in its name. Claude's
   crash handler quotes the whole `--user-data-dir` argument there, and multi-claude read it only up to
-  the space (#27). Thanks @Mad27794.
+  the space (#27). Thanks @Mad27794 for the report and @Romequinco for the fix.
+
+### Changed
+
+- Windows: the check that keeps Claude in Chrome on the regular Claude, made every 2 seconds while a
+  profile is open, uses far less CPU. Thanks @Romequinco.
 
 ## [0.2.2] - 2026-12-14
 
