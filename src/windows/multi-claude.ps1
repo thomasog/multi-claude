@@ -580,6 +580,9 @@ function Invoke-Open {
             }
             Start-Sleep -Milliseconds $(if ($elapsed -lt 30) { 300 } else { 2000 })
         }
+    } catch {
+        Write-OpenLog "the watcher stopped: $($_.Exception.Message)"   # nobody sees this hidden window's errors
+        throw
     } finally {
         Repair-Pairing
         $mutex.ReleaseMutex(); $mutex.Dispose()

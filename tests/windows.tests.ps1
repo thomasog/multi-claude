@@ -191,7 +191,7 @@ Test 'data folder of a helper command line' {
 }
 Test 'pairing holder is read from the registry' {
     $sub = "Software\multi-claude-tests-$([guid]::NewGuid())"
-    Set-Item function:Get-BrowserKey { "HKCU:\$sub" }   # in this test's scope only
+    function Get-BrowserKey { "HKCU:\$sub" }   # in this test's scope only
     try {
         Assert ($null -eq (Get-PairingHolder 'Chrome')) 'no key'
         $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($sub)
@@ -253,6 +253,24 @@ Test 'classic install: the regular Claude''s browser manifest is in Claude\Chrom
         New-Item -ItemType Directory (Split-Path $manifest) -Force | Out-Null; Set-Content $manifest '{}'
         Assert ((Get-MainChromeHost) -eq $manifest) "got $(Get-MainChromeHost)"
     } finally { $env:APPDATA = $saved }
+}
+Test 'a watcher that stops on an error says so in open.log' {
+    $Root = Join-Path $tmp 'watch-home'; $Name = $unused; $stopped = $false
+    $log = Join-Path $Root "profiles\$Name\open.log"
+    New-Item -ItemType Directory (Split-Path $log) -Force | Out-Null
+    # Replaced in this test's scope only: nothing starts, and no browser entry is touched.
+    Set-Item function:Start-Process { }
+    function Import-Interop { }
+    function Get-MainChromeHost { }
+    function Get-OldDataDir { }
+    function Get-ClaudeInstall { [pscustomobject]@{ Executable = 'claude.exe' } }
+    function Get-ClaudeMainProcess { throw 'no process list' }
+    # Invoke-Open adopts the profile's name and drops Claude's variables: put both back.
+    $saved = $script:Name; $vars = @(Get-ChildItem Env: | Where-Object Name -Match '^(CLAUDE|ANTHROPIC)')
+    try { Invoke-Open } catch { $stopped = $true }
+    finally { $script:Name = $saved; $vars | ForEach-Object { Set-Item -LiteralPath "Env:$($_.Name)" $_.Value } }
+    Assert $stopped 'the error was hidden'
+    Assert ((Get-Content $log -Raw) -match 'the watcher stopped: no process list') 'not logged'
 }
 Test 'data moves to another drive letter by copying' {
     $letter = [char[]](90..71) | ForEach-Object { "$($_):" } | Where-Object { -not (Test-Path "$_\") } | Select-Object -First 1

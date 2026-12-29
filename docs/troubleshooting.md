@@ -58,9 +58,10 @@ load a small helper to set icons and taskbar IDs, so ask your IT team, or use th
 Claude account only.
 
 **Windows: a profile's window shows under the regular Claude button.**
-Open the profile from its own Start menu shortcut or pinned button, not from the regular Claude. If it
-still happens, `multi-claude doctor` should list its windows with `taskbar id: MultiClaude.<name>`.
-The log is at `%USERPROFILE%\.multi-claude\profiles\<name>\open.log`.
+Up to 0.2.2 this happened to every profile when the user folder has a space in its name. Update
+multi-claude, quit the profile (also from the tray) and open it from its own Start menu shortcut or
+pinned button, not from the regular Claude. If it still happens, `multi-claude doctor` should list its
+windows with `taskbar id: MultiClaude.<name>`. The log is at `%USERPROFILE%\.multi-claude\profiles\<name>\open.log`.
 
 **Windows: the pinned button lost its color.**
 Unpin it, open the profile from the Start menu, and pin the running button again.

@@ -114,8 +114,8 @@ Yes. Its data, Start menu entry, pinned button and `claude://` links are untouch
 their own launchers. A few things exist once per computer, though. See the limitations below.
 
 **How do I update?**
-Run the install command again. To recolor a profile, run `multi-claude add <name> --color <color>`
-with the same name.
+Run the install command again; on Windows, then quit and reopen the profiles that were open. To
+recolor a profile, run `multi-claude add <name> --color <color>` with the same name.
 
 ## Known limitations
 

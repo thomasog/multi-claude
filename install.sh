@@ -44,7 +44,7 @@ main() {
   fi
 
   # 2. The command. Each file is written aside, then moved into place, so a running multi-claude
-  #    (a background watcher) keeps reading its old file instead of a half-written one.
+  #    (an open profile's launcher calls it) keeps reading its old file instead of a half-written one.
   mkdir -p "$lib" "$bin"
   for file in "$src"/*; do
     if [ -f "$file" ]; then

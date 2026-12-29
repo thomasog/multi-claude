@@ -19,7 +19,7 @@ body:
         - label: "`multi-claude add Test --color blue` added Claude Test to the app launcher"
         - label: Opening Claude Test started a second Claude window next to the regular one
         - label: The launcher shows the blue icon
-        - label: The Test window has its own icon in the dock or taskbar, not grouped under the regular Claude
+        - label: The Test window has its own icon in the dock or taskbar, not grouped under the regular Claude (known not to work on some versions)
         - label: Signing in to another account in the Test window worked (by e-mail, with the code typed in the profile)
         - label: "The Code tab works in Test, and `multi-claude list` shows Test as `own`"
         - label: Opening Claude Test again while it is open did not start a second Test window

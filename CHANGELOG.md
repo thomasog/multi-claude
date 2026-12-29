@@ -11,6 +11,8 @@ All notable changes are documented here. The format follows
 - Windows: a profile gets its own taskbar button when the user folder has a space in its name. Claude's
   crash handler quotes the whole `--user-data-dir` argument there, and multi-claude read it only up to
   the space (#27). Thanks @Mad27794 for the report and @Romequinco for the fix.
+- Windows: `open.log` says why when the hidden process that keeps a profile's taskbar button stops on
+  an error. It used to stop without a trace.
 
 ### Changed
 
