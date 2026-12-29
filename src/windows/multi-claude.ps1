@@ -331,8 +331,9 @@ function Get-MainChromeHost {
 
 # The profile whose manifest a browser points at, if any (Claude-3p and Claude-Data are Claude's own).
 function Get-PairingHolder([string]$browser) {
-    $key = Get-BrowserKey $browser
-    if (Test-Path $key) { Get-ManifestHolder ([string](Get-Item $key).GetValue('')) }
+    # Read through .NET: the watcher asks every 2 seconds, and PowerShell's registry drive is far slower.
+    $key = (Get-BrowserKey $browser) -replace '^HKCU:', 'HKEY_CURRENT_USER'
+    Get-ManifestHolder ([string][Microsoft.Win32.Registry]::GetValue($key, '', $null))
 }
 function Get-ManifestHolder([string]$manifest) {
     if ($manifest -match $ProfileHostPath -and $Matches[1] -notin $ReservedByClaude) { $Matches[1] }

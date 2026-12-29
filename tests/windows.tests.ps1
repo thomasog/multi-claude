@@ -189,6 +189,20 @@ Test 'data folder of a helper command line' {
     Assert ((Get-DataDirArgument 'x --type=crashpad-handler "--user-data-dir=C:\A B\Claude-W" /prefetch:4') -eq 'C:\A B\Claude-W') 'whole argument quoted'
     Assert ($null -eq (Get-DataDirArgument 'x --type=gpu')) 'none'
 }
+Test 'pairing holder is read from the registry' {
+    $sub = "Software\multi-claude-tests-$([guid]::NewGuid())"
+    Set-Item function:Get-BrowserKey { "HKCU:\$sub" }   # in this test's scope only
+    try {
+        Assert ($null -eq (Get-PairingHolder 'Chrome')) 'no key'
+        $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($sub)
+        Assert ($null -eq (Get-PairingHolder 'Chrome')) 'key without a default value'
+        $key.SetValue('', 'C:\Users\a\.multi-claude\data\Claude-Work\ChromeNativeHost\m.json')
+        Assert ((Get-PairingHolder 'Chrome') -eq 'Work') 'profile manifest'
+        $key.SetValue('', 'C:\Users\a\AppData\Roaming\Claude\ChromeNativeHost\m.json')
+        Assert ($null -eq (Get-PairingHolder 'Chrome')) 'regular manifest'
+        $key.Close()
+    } finally { [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree($sub, $false) }
+}
 Test 'who holds a browser pairing' {
     $Root = 'C:\Users\a\.multi-claude'
     Assert ((Get-ManifestHolder "$Root\data\Claude-Work\ChromeNativeHost\m.json") -eq 'Work') 'profile manifest'
