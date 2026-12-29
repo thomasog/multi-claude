@@ -1,6 +1,6 @@
 // Windows interop for multi-claude. Loaded with Add-Type (C# 5, no dependencies).
 //   Window   tag a window with an AppUserModelID so the taskbar gives it its own button
-//   Shortcut stamp the same AppUserModelID on a .lnk
+//   Shortcut write a .lnk that carries the same AppUserModelID
 //   Icon     recolor the installed Claude logo and write a multi-size .ico
 //   Package  tell whether we run inside an MSIX package context (where AppData writes are redirected)
 //   UserPath read and write the user's PATH without expanding %VARIABLES%
@@ -46,6 +46,28 @@ namespace MultiClaude {
         void GetCurFile([MarshalAs(UnmanagedType.LPWStr)] out string file);
     }
 
+    // Every method up to the last one used, in the header's order: the order is the interface.
+    [ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IShellLinkW {
+        void GetPath(IntPtr file, int size, IntPtr findData, uint flags);
+        void GetIDList(out IntPtr idList);
+        void SetIDList(IntPtr idList);
+        void GetDescription(IntPtr text, int size);
+        void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string text);
+        void GetWorkingDirectory(IntPtr dir, int size);
+        void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string dir);
+        void GetArguments(IntPtr arguments, int size);
+        void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string arguments);
+        void GetHotkey(out ushort hotkey);
+        void SetHotkey(ushort hotkey);
+        void GetShowCmd(out int show);
+        void SetShowCmd(int show);
+        void GetIconLocation(IntPtr path, int size, out int index);
+        void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string path, int index);
+        void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string path, uint reserved);
+        void Resolve(IntPtr hwnd, uint flags);
+        void SetPath([MarshalAs(UnmanagedType.LPWStr)] string file);
+    }
     [ComImport, Guid("00021401-0000-0000-C000-000000000046")] class ShellLink { }
 
     [ComImport, Guid("56FDF342-FD6D-11d0-958A-006097C9A090"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -152,11 +174,17 @@ namespace MultiClaude {
 
     public static class Shortcut {
         const uint STGM_READ = 0, STGM_READWRITE = 2;
+        const int SW_SHOWMINNOACTIVE = 7;
 
-        public static void SetId(string lnkPath, string id) {
+        // Not WScript.Shell, which saves through the ANSI code page: it fails on a user folder like C:\Users\<Cyrillic>.
+        // An existing shortcut is updated, so a hotkey the user gave it stays.
+        public static void Save(string lnkPath, string target, string arguments, string icon, string description, string id) {
             object link = new ShellLink();
             try {
-                ((IPersistFile)link).Load(lnkPath, STGM_READWRITE);
+                if (File.Exists(lnkPath)) ((IPersistFile)link).Load(lnkPath, STGM_READWRITE);
+                var shell = (IShellLinkW)link;
+                shell.SetPath(target); shell.SetArguments(arguments); shell.SetIconLocation(icon, 0);
+                shell.SetDescription(description); shell.SetShowCmd(SW_SHOWMINNOACTIVE);
                 var store = (IPropertyStore)link;
                 AppUserModel.Set(store, AppUserModel.Id, id);
                 Marshal.ThrowExceptionForHR(store.Commit());

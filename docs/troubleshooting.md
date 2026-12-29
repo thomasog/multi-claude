@@ -106,7 +106,12 @@ Claude.
 **After changing a profile's Claude Code mode, a Code session is missing from its list.**
 Sessions stay in the folder they were made in. Moving to `own` or `synced` copies the profile's
 sessions from `~/.claude`; sessions made while it was `own` come back when you switch back from
-`shared`. Quit the profile before you change its mode.
+`shared`, as they were then: what you added to one of them on `shared` is still in `~/.claude`.
+Quit the profile before you change its mode.
+
+On Windows up to 0.2.3, a session of a project in a very long path was left behind without a word, or
+stopped `add` with an error. Nothing was lost: update, run `multi-claude add <name> --claude-code shared`,
+then `--claude-code own` (or `synced`) again, and it is copied.
 
 **After moving a profile off `shared`, Claude Code no longer remembers a project.**
 Sessions are copied, project memory is not: `~/.claude` can't tell which account wrote it. To keep

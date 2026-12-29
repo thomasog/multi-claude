@@ -18,6 +18,23 @@ All notable changes are documented here. The format follows
   --color <color>` again to fix a launcher made before, then sign out and in.
 - Linux: `add` and the docs no longer say to quit every other Claude for single sign-on. On Linux the
   browser's `claude://` link always goes to the regular Claude, so sign in to a profile by e-mail.
+- Windows: moving a profile to its own Claude Code folder copies the sessions of projects in very long
+  paths. With Windows' default path limit, `add` stopped with an error or, on even longer paths, left
+  those sessions behind in `~/.claude` without saying so.
+- Windows: profiles can be created when the user name has letters outside the system's code page, like a
+  Cyrillic or Chinese name on an English Windows. Creating the shortcut failed there.
+- Windows: `add` no longer replaces a `Claude <name>` Start menu shortcut that isn't a multi-claude
+  profile. It says so and stops, as on macOS.
+- Windows: an `add` that fails leaves no half-made profile behind.
+- Windows: where a company policy restricts PowerShell (ConstrainedLanguage mode), the installer and the
+  command explain it instead of showing a raw error.
+- Windows: the installer no longer stops in a PowerShell 7 that can't load the Appx module.
+- macOS and Linux: a downloaded `install.sh` always installs its own release, checked against its
+  SHA-256, even when older multi-claude files sit next to it.
+
+### Removed
+
+- Windows: the `Regular data` and `PowerShell mode` lines of `doctor`, which no longer told anything.
 
 ## [0.2.3] - 2026-12-29
 

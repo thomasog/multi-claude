@@ -37,6 +37,11 @@ check 'removing an unknown profile exits 1' 'exit_is 1 remove NoSuchProfile'
 check 'opening an unknown profile exits 1'  'exit_is 1 open NoSuchProfile'
 check 'code of an unknown profile exits 1'  'exit_is 1 code NoSuchProfile && grep -qx "No profile named '"'NoSuchProfile'"'." <<<"$(zsh "$cli" code NoSuchProfile 2>&1)"'
 check 'code without a name exits 64'        'exit_is 64 code'
+# A release installer takes its pinned archive, never files that happen to sit next to it.
+mkdir -p "$tmp/dl/src/macos" "$tmp/dl/bin"; echo old > "$tmp/dl/src/macos/multi-claude"
+sed -e 's/__VERSION__/v9.9.9/' -e 's/__SHA256__/0000/' "$repo/install.sh" > "$tmp/dl/install.sh"
+printf '#!/bin/sh\nfor last; do :; done\necho other > "$last"\n' > "$tmp/dl/bin/curl"; chmod +x "$tmp/dl/bin/curl"
+check 'a release installer ignores files next to it' 'out=$(PATH="$tmp/dl/bin:$PATH" sh "$tmp/dl/install.sh" 2>&1); [[ $? -eq 1 ]] && grep -q "^Checksum mismatch" <<<"$out" && [[ ! -e "$HOME/.local/share/multi-claude/lib" ]]'
 
 # A logo-like PNG: orange, a white glyph, a fade between them, a clear corner and a soft edge.
 python3 - "$repo/src/linux" "$tmp/source.png" <<"PY"
@@ -183,7 +188,6 @@ print -r -- "$@" >> "$STUB_LOG"; env | grep -E "^(CLAUDE|ANTHROPIC|MULTI_CLAUDE_
   check 'changing the mode leaves the launcher' '[[ -e "$HOME/Applications/Claude Fresh.app/kept" ]]'
   check 'open leaves a shared profile alone'    'opened Fresh && ! grep -q "^CLAUDE_CONFIG_DIR=" "$dump" || { cat "$dump" 2>/dev/null; false; }'
   check 'code on a shared profile uses ~/.claude and says so' 'err=$(coded Fresh 2>&1 >/dev/null); [[ $err == "Claude Fresh shares ~/.claude, so this Claude Code does too." && -f $cdump && -z $(<$cdump) ]]'
-  for lock in $tmp/multi-claude-*.lock(N); do [[ -f $lock/pid ]] && kill "$(<$lock/pid)" 2>/dev/null; done
   exit_is 0 remove Fresh
   mkdir -p "$HOME/.local/bin"; cp "$cli" "$HOME/.local/bin/multi-claude"
   mkdir "$HOME/Applications/.Claude Two.new" "$HOME/Applications/.Claude Two.old"   # an interrupted add

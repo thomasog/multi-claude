@@ -55,15 +55,15 @@
         } finally { [Console]::CursorVisible = $cursor }
     }
 
-    # Not fatal: the command installs either way (as on macOS and Linux), and `add` checks again. Some
-    # PowerShell 7 setups can't load the Appx module at all, which would look the same here.
-    # GetFolderPath gives '' when the folder doesn't exist (Windows PowerShell 5.1), so check it first.
-    $localData   = [Environment]::GetFolderPath('LocalApplicationData')
-    $claudeFound = [bool](Get-AppxPackage -Name Claude -ErrorAction SilentlyContinue) -or
-        ($localData -and (Test-Path (Join-Path $localData 'AnthropicClaude\app-*\claude.exe')))
-    if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
+    if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {   # before [Environment], which it blocks
         return Show-Failure "PowerShell runs in $($ExecutionContext.SessionState.LanguageMode) mode here (usually a company policy), so multi-claude can't work on this PC."
     }
+    # Not fatal: the command installs either way (as on macOS and Linux), and `add` checks again. Some
+    # PowerShell 7 setups can't load the Appx module, an error SilentlyContinue doesn't cover.
+    # GetFolderPath gives '' when the folder doesn't exist (Windows PowerShell 5.1), so check it first.
+    $localData   = [Environment]::GetFolderPath('LocalApplicationData')
+    $claudeFound = [bool]$(try { Get-AppxPackage -Name Claude -ErrorAction SilentlyContinue } catch { $null }) -or
+        ($localData -and (Test-Path (Join-Path $localData 'AnthropicClaude\app-*\claude.exe')))
     # Inside an app package (e.g. a terminal opened from Claude Desktop) Windows redirects these writes.
     $packaged = try {
         Add-Type -Namespace MultiClaudeSetup -Name Native -MemberDefinition '[DllImport("kernel32.dll")] public static extern int GetCurrentPackageFullName(ref int length, System.Text.StringBuilder name);'

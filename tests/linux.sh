@@ -45,6 +45,11 @@ check 'missing color exits 64'                'exit_is 64 add Work --color'
 check 'doctor --selftest exits 0'             'grep -q "^Self-test: Windows only" <<<"$("$cli" doctor --selftest)"'
 check 'extra argument exits 64'               'exit_is 64 add Work extra'
 check 'opening an unknown profile exits 1'    'exit_is 1 open Nope'
+# A release installer takes its pinned archive, never files that happen to sit next to it.
+mkdir -p "$tmp/dl/src/linux" "$tmp/dl/bin"; echo old > "$tmp/dl/src/linux/multi-claude"
+sed -e 's/__VERSION__/v9.9.9/' -e 's/__SHA256__/0000/' "$repo/install.sh" > "$tmp/dl/install.sh"
+printf '#!/bin/sh\nfor last; do :; done\necho other > "$last"\n' > "$tmp/dl/bin/curl"; chmod +x "$tmp/dl/bin/curl"
+check 'a release installer ignores files next to it' 'out=$(PATH="$tmp/dl/bin:$PATH" sh "$tmp/dl/install.sh" 2>&1); [ $? -eq 1 ] && grep -q "^Checksum mismatch" <<<"$out" && [ ! -e "$XDG_DATA_HOME/multi-claude/lib" ]'
 check 'add creates the desktop entry'         'exit_is 0 add Work --color blue && [ -f "$entry" ]'
 check 'entry opens the profile through multi-claude' 'grep -q "^Exec=\".*/multi-claude\" open Work$" "$entry"'
 check 'entry id matches its window class'     'grep -q "^StartupWMClass=multi-claude-work$" "$entry"'

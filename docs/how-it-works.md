@@ -157,7 +157,8 @@ untouched (`multi-claude code Work --resume`, `multi-claude code Work -p "..."`)
 code is multi-claude's. A `shared` profile runs on `~/.claude` and says so on stderr. It needs no
 running Claude Desktop, and it never touches sign-ins: that terminal signs in on its own, the first
 time. Quit those terminals too before changing the profile's Claude Code mode. On Windows
-PowerShell 5.1, an empty argument or one with a `"` inside can reach `claude` changed. Other tools
+PowerShell 5.1, an empty argument or one with a `"` inside can reach `claude` changed, and an argument
+with `&` but no spaces is cut there, because the `multi-claude` command is a `.cmd` file. Other tools
 can still use the folder by setting `CLAUDE_CONFIG_DIR` themselves.
 
 ## What profiles share

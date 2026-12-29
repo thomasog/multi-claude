@@ -8,6 +8,11 @@
 # the profile closes. If tagging ever fails, windows just show under the regular Claude button.
 
 $ErrorActionPreference = 'Stop'
+# First of all: this mode blocks most of what follows, [Console] and [Environment] included.
+if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
+    Write-Host "PowerShell runs in $($ExecutionContext.SessionState.LanguageMode) mode here (usually a company policy), so multi-claude can't work on this PC."
+    exit 1
+}
 $Version = '0.2.4'
 $Root    = Join-Path $env:USERPROFILE '.multi-claude'
 # The real LocalAppData folder, never the LOCALAPPDATA variable: a terminal inside a profile that an
@@ -96,12 +101,6 @@ function Find-DataDir([string]$n) {
     $dir
 }
 
-# Where the regular Claude keeps its data since Claude 2.42304 (inside the app package before).
-function Test-ClaudeDataMoved {
-    $package = Get-ClaudePackage
-    $package -and (Test-Path -PathType Container (Join-Path $LocalAppData "Claude-Data\$($package.PackageFamilyName.ToLower())"))
-}
-
 # Deletes a folder without following the junctions inside it (cmd's rd removes the links themselves).
 function Clear-Tree([string]$dir) {
     if (Test-Path -LiteralPath $dir) { & (Join-Path $env:windir 'System32\cmd.exe') /d /c ('rd /s /q "{0}"' -f $dir) }
@@ -170,32 +169,35 @@ function Get-CodeSessionId([string]$dataDir) {
         Where-Object { $_ -match '^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$' } | Sort-Object -Unique)
 }
 # Copies $from to $to unless $to is there already; an interrupted copy never stays half done.
+# Claude Code names a project's folder after its whole path, so these paths can pass MAX_PATH. PowerShell's
+# own commands stop there (Test-Path just says no); .NET doesn't when the path starts with \\?\.
 function Copy-New([string]$from, [string]$to) {
-    if (-not (Test-Path -LiteralPath $from) -or (Test-Path -LiteralPath $to)) { return $false }
-    $partial = "$to.partial"
-    New-Item -ItemType Directory -Path (Split-Path $to) -Force | Out-Null
-    if (Test-Path -LiteralPath $partial -PathType Container) { Clear-Tree $partial } elseif (Test-Path -LiteralPath $partial) { Remove-Item -LiteralPath $partial -Force }
-    if (Test-Path -LiteralPath $from -PathType Container) {
-        # Session attachments can exceed MAX_PATH once staged under the profile.
+    $partial = "$to.partial"; $isDir = [IO.Directory]::Exists("\\?\$from")
+    if (-not ($isDir -or [IO.File]::Exists("\\?\$from")) -or [IO.Directory]::Exists("\\?\$to") -or [IO.File]::Exists("\\?\$to")) { return $false }
+    [IO.Directory]::CreateDirectory("\\?\$(Split-Path $to)") | Out-Null
+    if ([IO.Directory]::Exists("\\?\$partial")) { & (Join-Path $env:windir 'System32\cmd.exe') /d /c ('rd /s /q "\\?\{0}"' -f $partial) }
+    if ($isDir) {
+        # robocopy handles long paths itself, and refuses the prefix.
         & (Join-Path $env:windir 'System32\robocopy.exe') $from $partial /E /COPY:DAT /DCOPY:T /SL /SJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
         if ($LASTEXITCODE -ge 8) { throw "robocopy could not copy $from (code $LASTEXITCODE)" }
+        [IO.Directory]::Move("\\?\$partial", "\\?\$to")
     } else {
-        Copy-Item -LiteralPath $from -Destination $partial -Force
+        [IO.File]::Copy("\\?\$from", "\\?\$partial", $true)
+        [IO.File]::Move("\\?\$partial", "\\?\$to")
     }
-    Rename-Item -LiteralPath $partial -NewName (Split-Path $to -Leaf)
     $true
 }
 # Copies the profile's sessions (transcript, its folder, file history) from ~/.claude into $dir,
 # leaving ~/.claude untouched. Returns how many transcripts it copied.
 function Copy-CodeSession([string]$dataDir, [string]$dir) {
     $count = 0
-    $projects = @(Get-ChildItem -LiteralPath (Join-Path $SharedCode 'projects') -Directory -Force -ErrorAction SilentlyContinue)
+    $base = Join-Path $SharedCode 'projects'
+    $projects = @(if (Test-Path -LiteralPath $base -PathType Container) { [IO.Directory]::GetDirectories("\\?\$base") | ForEach-Object { [IO.Path]::GetFileName($_) } })
     foreach ($id in Get-CodeSessionId $dataDir) {
         foreach ($project in $projects) {
-            $file = Join-Path $project.FullName "$id.jsonl"
-            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { continue }
-            if (Copy-New $file (Join-Path $dir "projects\$($project.Name)\$id.jsonl")) { $count++ }
-            Copy-New (Join-Path $project.FullName $id) (Join-Path $dir "projects\$($project.Name)\$id") | Out-Null
+            if (-not [IO.File]::Exists("\\?\$base\$project\$id.jsonl")) { continue }
+            if (Copy-New "$base\$project\$id.jsonl" "$dir\projects\$project\$id.jsonl") { $count++ }
+            Copy-New "$base\$project\$id" "$dir\projects\$project\$id" | Out-Null
         }
         Copy-New (Join-Path $SharedCode "file-history\$id") (Join-Path $dir "file-history\$id") | Out-Null
     }
@@ -286,9 +288,6 @@ function Get-ClaudeInstall {
 function Get-ProfileName           { @(Get-ChildItem (Join-Path $Root 'profiles') -Directory -ErrorAction SilentlyContinue | ForEach-Object Name) }
 
 function Import-Interop {
-    if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
-        Fail "PowerShell runs in $($ExecutionContext.SessionState.LanguageMode) mode here (usually a company policy), so multi-claude can't set icons or taskbar buttons."
-    }
     try { & (Join-Path $PSScriptRoot 'Import-Interop.ps1') }
     catch { Fail "Could not load multi-claude's Windows helpers: $($_.Exception.Message)" }
 }
@@ -402,25 +401,28 @@ function Invoke-Add {
 
     $dir      = if ($Preview) { Join-Path $Preview $Name } else { Get-ProfileDir $Name }
     $shortcut = if ($Preview) { Join-Path $Preview "Claude $Name.lnk" } else { Get-Shortcut $Name }
+    $new = -not (Test-Path -LiteralPath $dir)
+    if ($new -and (Test-Path -LiteralPath $shortcut)) {   # someone's own shortcut, unless it has our ID
+        $id = try { [MultiClaude.Shortcut]::GetId($shortcut) } catch { $null }
+        if ($id -ne "MultiClaude.$Name") { Fail "$shortcut exists and is not a multi-claude profile." }
+    }
     New-Item -ItemType Directory -Path $dir -Force | Out-Null
 
-    # The icon is Claude's own installed logo, recolored: no artwork ships with this tool.
-    $rgb  = [Convert]::ToInt32($hex, 16)
-    $icon = [MultiClaude.Icon]::Recolor($logo, [Drawing.Color]::FromArgb(($rgb -shr 16) -band 255, ($rgb -shr 8) -band 255, $rgb -band 255))
-    $ico  = Join-Path $dir 'icon.ico'
-    [MultiClaude.Icon]::SaveIco($icon, $ico)
-    $icon.Save((Join-Path $dir 'icon.png'), [Drawing.Imaging.ImageFormat]::Png)
-    $icon.Dispose()
+    try {
+        # The icon is Claude's own installed logo, recolored: no artwork ships with this tool.
+        $rgb  = [Convert]::ToInt32($hex, 16)
+        $icon = [MultiClaude.Icon]::Recolor($logo, [Drawing.Color]::FromArgb(($rgb -shr 16) -band 255, ($rgb -shr 8) -band 255, $rgb -band 255))
+        $ico  = Join-Path $dir 'icon.ico'
+        [MultiClaude.Icon]::SaveIco($icon, $ico)
+        $icon.Save((Join-Path $dir 'icon.png'), [Drawing.Imaging.ImageFormat]::Png)
+        $icon.Dispose()
 
-    $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
-    $link.TargetPath   = Join-Path $env:windir 'System32\conhost.exe'
-    $link.Arguments    = Get-OpenArgument $Name
-    $link.IconLocation = "$ico,0"
-    $link.Description  = "Claude Desktop - $Name"
-    $link.WindowStyle  = 7
-    $link.Save()
-    [MultiClaude.Shortcut]::SetId($shortcut, "MultiClaude.$Name")
-    if ([MultiClaude.Shortcut]::GetId($shortcut) -ne "MultiClaude.$Name") { Fail "Could not set the taskbar ID on $shortcut" }
+        [MultiClaude.Shortcut]::Save($shortcut, (Join-Path $env:windir 'System32\conhost.exe'), (Get-OpenArgument $Name), $ico, "Claude Desktop - $Name", "MultiClaude.$Name")
+        if ([MultiClaude.Shortcut]::GetId($shortcut) -ne "MultiClaude.$Name") { throw "could not set the taskbar ID on $shortcut" }
+    } catch {
+        if ($new) { Remove-Item -LiteralPath $dir -Recurse -Force }   # a failed add leaves nothing behind
+        Fail "Could not create Claude $($Name): $($_.Exception.Message)"
+    }
 
     if ($Preview) { Say "Preview written to $Preview"; return }
     Say ''
@@ -599,10 +601,6 @@ function Invoke-Doctor {
         Say ('Claude Desktop:   ' + $(if ($package) { $package.Version } else { 'not found - https://claude.ai/download' }))
         Say ('Launch alias:     ' + $(if ($install) { 'ok' } else { 'missing' }))
     }
-    if ($package -and -not ($install -and $install.Classic)) {
-        Say ('Regular data:     ' + $(if (Test-ClaudeDataMoved) { Join-Path $LocalAppData "Claude-Data\$($package.PackageFamilyName.ToLower())" } else { 'inside the app package' }))
-    }
-    Say ('PowerShell mode:  ' + $ExecutionContext.SessionState.LanguageMode)
     Say ('Browser pairing:  ' + (Get-ChromePairing))
     if ($env:CLAUDE_CONFIG_DIR) { Say "CLAUDE_CONFIG_DIR: $env:CLAUDE_CONFIG_DIR in this terminal; open drops it: each profile uses its own folder or ~/.claude" }
     Import-Interop

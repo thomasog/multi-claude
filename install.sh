@@ -23,13 +23,17 @@ main() {
     *) echo "Unsupported system: $(uname -s). On Windows, use install.ps1." >&2; exit 1 ;;
   esac
 
-  # 1. The files: this checkout, or the pinned release archive checked against its SHA-256.
-  here=
-  if [ -f "$0" ]; then here=$(cd "$(dirname "$0")" && pwd); fi   # piped from curl, $0 is the shell
-  if [ -n "$here" ] && [ -f "$here/src/$os/multi-claude" ]; then
+  # 1. The files: a release installer always takes its pinned archive, checked against its SHA-256;
+  #    only the unstamped installer of a clone takes the files next to it.
+  if [ "${VERSION#__}" != "$VERSION" ]; then
+    here=
+    if [ -f "$0" ]; then here=$(cd "$(dirname "$0")" && pwd); fi   # piped from curl, $0 is the shell
     src=$here/src/$os
+    if [ -z "$here" ] || [ ! -f "$src/multi-claude" ]; then
+      echo "This installer is not from a release. Run it from a clone, or use the release URL." >&2
+      exit 1
+    fi
   else
-    case $VERSION in __*) echo "This installer is not from a release. Run it from a clone, or use the release URL." >&2; exit 1 ;; esac
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
     echo "Downloading multi-claude $VERSION ..."

@@ -76,18 +76,29 @@ Test 'recolor reads the logo from the icon of an .exe (the classic install has n
 }
 
 Write-Host 'shortcut'
-Test 'AppUserModelID round-trips on a .lnk' {
-    $lnk = Join-Path $tmp 'x.lnk'
-    $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk); $s.TargetPath = "$env:windir\System32\charmap.exe"; $s.Save()
-    [MultiClaude.Shortcut]::SetId($lnk, 'MultiClaude.Test')
+Test 'a .lnk keeps its ID and every property, in a folder named outside the ANSI code page too' {
+    $dir = Join-Path $tmp (-join [char[]](0x418, 0x432, 0x430, 0x43D, 0x5F20)); New-Item -ItemType Directory $dir | Out-Null
+    $lnk = Join-Path $dir 'x.lnk'; $exe = "$env:windir\System32\charmap.exe"
+    $read = { (New-Object -ComObject Shell.Application).Namespace($dir).ParseName('x.lnk').GetLink }   # Explorer's reader; WScript.Shell's is ANSI
+    [MultiClaude.Shortcut]::Save($lnk, $exe, "open `"$dir`"", "$dir\x.ico", 'Claude Desktop - Test', 'MultiClaude.Test')
     Assert ([MultiClaude.Shortcut]::GetId($lnk) -eq 'MultiClaude.Test') 'ID not read back'
-    Assert ((New-Object -ComObject WScript.Shell).CreateShortcut($lnk).TargetPath -like '*charmap.exe') 'target was lost'
+    $s = & $read; $icon = ''; $index = $s.GetIconLocation([ref]$icon)
+    Assert ($s.Path -eq $exe -and $s.Arguments -eq "open `"$dir`"" -and $icon -eq "$dir\x.ico" -and $index -eq 0) "got $($s.Path) $($s.Arguments) $icon,$index"
+    Assert ($s.Description -eq 'Claude Desktop - Test' -and $s.ShowCommand -eq 7) "got $($s.Description) $($s.ShowCommand)"
+    $s.Hotkey = 0x64B; $s.Save($lnk)   # Ctrl+Alt+K
+    [MultiClaude.Shortcut]::Save($lnk, $exe, 'again', "$dir\x.ico", 'Claude Desktop - Test', 'MultiClaude.Test')
+    $s = & $read
+    Assert ($s.Arguments -eq 'again' -and $s.Hotkey -eq 0x64B) 'updating it lost the hotkey the user gave it'
 }
 
 # Names no real profile is likely to have, so a test can't fail for the wrong reason on a dev PC.
 $unused = 'McTest' + (Get-Random -Maximum 99999)
 Write-Host 'cli'
 Test 'help exits 0'                 { Assert ((Invoke-Cli help) -eq 0) 'help failed' }
+Test 'a restricted PowerShell gets an explanation' {
+    $out = & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -Command "`$ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage'; & '$cli' help; exit `$LASTEXITCODE" | Out-String
+    Assert ($LASTEXITCODE -eq 1 -and $out -match '^PowerShell runs in ConstrainedLanguage mode here') "exit $LASTEXITCODE, $out"
+}
 Test 'commands ignore case'         { Assert ((Invoke-Cli HELP) -eq 0) 'expected 0' }
 Test 'reserved name exits 64'       { Assert ((Invoke-Cli add 3p --preview $tmp) -eq 64) 'expected 64' }
 Test 'Claude-Data name is reserved' { Assert ((Invoke-Cli add data --preview $tmp) -eq 64) 'expected 64' }
@@ -351,6 +362,54 @@ Test 'Claude Code: copies a tool result whose staging path exceeds MAX_PATH' {
     Assert ((Get-Content -LiteralPath (Join-Path $f.Own $relative)) -eq 'tool result') 'tool result not copied'
     Assert (-not (Test-Path "$($f.Own).new")) 'the work folder is left'
 }
+Test 'Claude Code: sessions of a project with a very long path are copied' {
+    if ($PSVersionTable.PSVersion.Major -ge 6) { Write-Host '       (needs Windows PowerShell, skipped)'; return }
+    # powershell.exe accepts long paths where Windows has them turned on. An .exe that doesn't declare
+    # them, like this one, never does: what a user gets on a PC with the default setting.
+    $exe = Join-Path $tmp 'shortpaths.exe'
+    Add-Type -OutputType ConsoleApplication -OutputAssembly $exe -ReferencedAssemblies ([psobject].Assembly.Location) -TypeDefinition @'
+using System; using System.IO; using System.Management.Automation; using System.Management.Automation.Runspaces;
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
+static class Program {
+    static void Main(string[] args) {
+        var state = InitialSessionState.CreateDefault(); state.ExecutionPolicy = Microsoft.PowerShell.ExecutionPolicy.Bypass;
+        using (var runspace = RunspaceFactory.CreateRunspace(state)) {
+            runspace.Open();
+            using (var shell = PowerShell.Create()) {
+                shell.Runspace = runspace;
+                shell.AddScript(File.ReadAllText(args[0])).AddArgument(args[1]).AddArgument(args[2]);
+                try { foreach (var line in shell.Invoke()) Console.WriteLine(line); } catch (Exception e) { Console.WriteLine(e.Message); }
+            }
+        }
+    }
+}
+'@
+    $script = Join-Path $tmp 'shortpaths.ps1'
+    Set-Content $script @'
+param($cli, $base)
+. $cli 6>$null
+$id = '0b6f6a52-1d3a-4d8e-9a43-6b2a0a8f5c11'
+foreach ($case in 'staged', 'source', 'project') {   # what passes MAX_PATH: only the copy, the transcript, the project's folder
+    $SharedCode = "$base\$case\.claude"; $data = "$base\$case\Claude-X"
+    $rest = switch ($case) { 'staged' { "$data\.claude.new\projects\\$id.jsonl.partial" } 'source' { "$SharedCode\projects\\$id.jsonl" } 'project' { "$SharedCode\projects\" } }
+    $name = 'p' * (265 - $rest.Length)
+    $from = "\\?\$SharedCode\projects\$name"; $work = "\\?\$data\.claude.new\projects\$name"; $own = "\\?\$data\.claude\projects\$name"
+    # $work holds what an interrupted run left.
+    foreach ($d in "$from\$id\subagents", "$work\$id.partial", "$data\claude-code-sessions\a\o") { [IO.Directory]::CreateDirectory($d) | Out-Null }
+    [IO.File]::WriteAllText("$from\$id.jsonl", 'transcript'); [IO.File]::WriteAllText("$from\$id\subagents\a.jsonl", 'subagent')
+    [IO.File]::WriteAllText("$work\$id.jsonl.partial", 'half'); [IO.File]::WriteAllText("$work\$id.partial\stale", 'stale')
+    [IO.File]::WriteAllText("$data\claude-code-sessions\a\o\local_1.json", "{`"cliSessionId`":`"$id`"}")
+    $ok = try {
+        Switch-ClaudeCode $data 'own' 6>$null
+        [IO.File]::ReadAllText("$own\$id.jsonl") -eq 'transcript' -and [IO.File]::ReadAllText("$own\$id\subagents\a.jsonl") -eq 'subagent' -and
+            -not [IO.File]::Exists("$own\$id\stale") -and [IO.Directory]::GetFileSystemEntries($own).Count -eq 2
+    } catch { $_.Exception.Message }
+    "${case}: $ok"
+}
+'@
+    $out = (& $exe $script $cli (Join-Path $tmp 'long')) -join '; '
+    Assert ($out -eq 'staged: True; source: True; project: True') $out
+}
 Test 'Claude Code: own removes only the junctions, never what they point to' {
     $f = Initialize-CodeFixture; $script:SharedCode = $f.Shared
     Switch-ClaudeCode $f.Data 'synced' 6>$null
@@ -458,6 +517,15 @@ if (Get-ClaudeInstall) {
         Assert ((Invoke-Cli add Demo --color teal --preview $tmp) -eq 0) 'add failed'
         Assert (Test-Path (Join-Path $tmp 'Demo\icon.ico')) 'no icon'
         Assert ([MultiClaude.Shortcut]::GetId((Join-Path $tmp 'Claude Demo.lnk')) -eq 'MultiClaude.Demo') 'no taskbar ID'
+    }
+    Test 'add refuses a shortcut that is not a profile, and leaves nothing behind' {
+        $lnk = Join-Path $tmp 'Claude Other.lnk'; $shell = New-Object -ComObject WScript.Shell
+        $s = $shell.CreateShortcut($lnk); $s.TargetPath = "$env:windir\System32\charmap.exe"; $s.Save()
+        Assert ((Invoke-Cli add Other --preview $tmp) -eq 1) 'expected 1'
+        Assert ($shell.CreateShortcut($lnk).TargetPath -like '*charmap.exe') 'the shortcut was overwritten'
+        Assert (-not (Test-Path (Join-Path $tmp 'Other'))) 'the profile folder is left'
+        [MultiClaude.Shortcut]::Save($lnk, "$env:windir\System32\charmap.exe", '', '', '', 'MultiClaude.Other')
+        Assert ((Invoke-Cli add other --preview $tmp) -eq 0) 'a shortcut with our ID was refused'
     }
     Test 'doctor --selftest tags a real window' { Assert ((Invoke-Cli doctor --selftest) -eq 0) 'self-test failed' }
     Test 'open moves data out of the package copy' {
