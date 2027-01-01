@@ -87,6 +87,10 @@ in the browser, do not let it open Claude, and ask for a code to type in the pro
 every Claude open. With single sign-on, quit every other Claude first, including other profiles
 (on Windows, also from the tray). After that, each profile keeps its own login.
 
+On Linux quitting the others does not help: the link runs the official launcher, which names no
+profile, so it always goes to the regular Claude and starts it if it is closed (seen in Claude
+Desktop 20.10192.1). Sign in to profiles by e-mail there.
+
 ## Claude Code
 
 The Code tab runs Claude Code, which keeps its settings, account state (`.claude.json`), sessions

@@ -11,7 +11,8 @@ On Windows, open a new terminal: the PATH change applies to new windows. On macO
 The browser sent the `claude://` sign-in link to the other Claude. In the profile, sign out and sign in
 again by e-mail: open the link in your browser, do not let it open Claude, and type the code it gives
 you in the profile. With single sign-on, quit every other Claude first, including other
-profiles (on Windows, also from the tray).
+profiles (on Windows, also from the tray). On Linux the link always goes to the regular Claude, so
+use e-mail.
 
 **Claude in Chrome talks to the wrong account.**
 Claude in Chrome works with the account it was paired with. Toggle it off and on in the Claude whose

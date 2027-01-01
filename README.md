@@ -79,7 +79,8 @@ Colors: `green` (default) `blue` `purple` `red` `teal` `pink` `gray`, or any hex
 > Claude, and ask for a code instead. Type the code in the profile, so the login stays in that window.
 > With single sign-on, quit every other Claude first, including other profiles (on Windows, also from
 > the tray): the browser returns the login through a `claude://` link, which goes to whichever Claude
-> is open. Each profile remembers its login.
+> is open. On Linux it always goes to the regular Claude, even when that one is closed, so use e-mail
+> there. Each profile remembers its login.
 
 More: [how it works](docs/how-it-works.md) · [troubleshooting](docs/troubleshooting.md)
 
