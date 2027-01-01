@@ -47,6 +47,7 @@ check 'opening an unknown profile exits 1'    'exit_is 1 open Nope'
 check 'add creates the desktop entry'         'exit_is 0 add Work --color blue && [ -f "$entry" ]'
 check 'entry opens the profile through multi-claude' 'grep -q "^Exec=\".*/multi-claude\" open Work$" "$entry"'
 check 'entry id matches its window class'     'grep -q "^StartupWMClass=multi-claude-work$" "$entry"'
+check 'entry may bring an open profile forward'  'grep -qx "StartupNotify=true" "$entry"'   # Wayland focuses a window only with the launcher's token
 check 'icon was recolored'                    '[ -f "$XDG_DATA_HOME/multi-claude/profiles/Work/icon.png" ]'
 sum=$(md5sum < "$XDG_DATA_HOME/multi-claude/profiles/Work/icon.png")
 ino=$(stat -c %i "$entry")

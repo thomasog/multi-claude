@@ -233,6 +233,7 @@ Comment=Claude Desktop - $name
 Exec="$HERE/multi-claude" open $name
 Icon=$dir/icon.png
 StartupWMClass=$(app_id "$name")
+StartupNotify=true
 Categories=Office;Utility;
 Terminal=false
 EOF

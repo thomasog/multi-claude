@@ -10,6 +10,9 @@ All notable changes are documented here. The format follows
 
 - Linux: closing the terminal no longer closes a profile opened from a script or as the terminal's own
   command (`gnome-terminal -- multi-claude open Work`), which could also keep it from opening at all.
+- Linux: a profile's launcher brings its window forward when the profile is already open. On Wayland
+  the window used to stay behind, with a "Claude is ready" notification. Run `multi-claude add <name>
+  --color <color>` again to fix a launcher made before, then sign out and in.
 
 ## [0.2.3] - 2026-12-29
 
