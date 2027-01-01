@@ -285,7 +285,10 @@ cmd_open() {
   # Split Exec like a desktop launcher would, so quoted paths ("/opt/Claude Desktop/claude") survive.
   mapfile -t argv < <(xargs -n1 printf '%s\n' <<<"$(claude_launch "$entry")")
   command -v "${argv[0]}" >/dev/null || fail "Cannot run Claude: ${argv[0]}"
-  nohup "${argv[@]}" "--user-data-dir=$(data_dir "$1")" "--class=$(app_id "$1")" >/dev/null 2>&1 &
+  # Its own session, so closing this terminal does not close Claude: nohup is not enough, since Claude
+  # sets its own handler for the hangup. The trap covers the moment before setsid runs.
+  trap '' HUP
+  setsid "${argv[@]}" "--user-data-dir=$(data_dir "$1")" "--class=$(app_id "$1")" >/dev/null 2>&1 &
 }
 
 cmd_remove() {

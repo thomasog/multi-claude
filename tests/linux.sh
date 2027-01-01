@@ -110,11 +110,12 @@ check 'changing the mode keeps the color'        'exit_is 0 add Code --claude-co
 kill "$running"; wait "$running" 2>/dev/null
 # open: a fake Claude that writes down its environment and arguments.
 mkdir -p "$tmp/bin"; dump=$tmp/open.dump
-printf '#!/bin/sh\n{ env; for a in "$@"; do echo "ARG $a"; done; } > '\''%s.part'\'' && mv '\''%s.part'\'' '\''%s'\''\n' "$dump" "$dump" "$dump" > "$tmp/bin/fake-claude"
+printf '#!/bin/sh\n{ env; echo "SESSION $(ps -o sid= -p $$ | tr -d " ") of $$"; for a in "$@"; do echo "ARG $a"; done; } > '\''%s.part'\'' && mv '\''%s.part'\'' '\''%s'\''\n' "$dump" "$dump" "$dump" > "$tmp/bin/fake-claude"
 chmod +x "$tmp/bin/fake-claude"
 sed -i "s#^Exec=.*#Exec=\"$tmp/bin/fake-claude\" %U#" "$XDG_DATA_HOME/applications/claude-desktop.desktop"
 opened() { rm -f "$dump"; CLAUDE_CONFIG_DIR=/inherited CLAUDECODE=1 "$cli" open "$1" || return 1; for _ in $(seq 50); do [ -f "$dump" ] && return 0; sleep 0.1; done; return 1; }
 check 'open runs Code on the own folder'          'opened Code && grep -qx "CLAUDE_CONFIG_DIR=$own" "$dump" && grep -qx "ARG --user-data-dir=$XDG_CONFIG_HOME/Claude-Code" "$dump" && ! grep -q "^CLAUDECODE=" "$dump"'
+check 'open starts Claude in its own session'       'opened Code && grep -qE "^SESSION ([0-9]+) of \1$" "$dump"'   # or closing the terminal closes it
 check 'open leaves a shared profile on ~/.claude' 'exit_is 0 add Code --claude-code shared && opened Code && ! grep -q "^CLAUDE_CONFIG_DIR=" "$dump"'
 # code: a fake claude on the PATH that writes down its environment and arguments, then exits 7.
 cdump=$tmp/code.dump

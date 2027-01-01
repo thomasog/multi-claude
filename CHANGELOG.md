@@ -6,6 +6,11 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Linux: closing the terminal no longer closes a profile opened from a script or as the terminal's own
+  command (`gnome-terminal -- multi-claude open Work`), which could also keep it from opening at all.
+
 ## [0.2.3] - 2026-12-29
 
 ### Fixed
