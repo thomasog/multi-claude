@@ -1,5 +1,5 @@
 name: Linux test report
-description: multi-claude has only run on Linux in CI so far. A report from a real desktop helps a lot, even if everything just worked.
+description: multi-claude has been tested on few Linux desktops so far. A report from a real desktop helps a lot, even if everything just worked.
 labels: [linux]
 body:
   - type: input

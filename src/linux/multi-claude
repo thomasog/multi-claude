@@ -35,7 +35,7 @@ agents, commands, output styles and CLAUDE.md from ~/.claude) or shared (~/.clau
 fail()       { echo "$1" >&2; exit "${2:-1}"; }
 data_dir()   { echo "$CONFIG/Claude-$1"; }
 # The desktop file id, also given to Claude as its window class (--class). Claude's main window ignores
-# it (seen in 4.16336), so docks may group a profile's window under the regular Claude.
+# it (seen in 4.16336 and 20.10192.1), so docks may group a profile's window under the regular Claude.
 app_id()     { echo "multi-claude-${1,,}"; }
 entry_of()   { echo "$ENTRIES/$(app_id "$1").desktop"; }
 # A path as a literal in pgrep's regex. sed, since ${1//...} takes & as the match only from bash 5.2.

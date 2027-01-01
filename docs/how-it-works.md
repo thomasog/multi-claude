@@ -91,6 +91,14 @@ On Linux quitting the others does not help: the link runs the official launcher,
 profile, so it always goes to the regular Claude and starts it if it is closed (seen in Claude
 Desktop 20.10192.1). Sign in to profiles by e-mail there.
 
+## Its window in the dock (Linux)
+
+A dock matches a window to a launcher by the window's app ID (Wayland) or class (X11). Claude gives
+every window `com.anthropic.Claude` and ignores `--class`, on Wayland and through Xwayland alike (seen
+in Claude Desktop 20.10192.1), so a profile's window sits under the regular Claude's icon. Changing
+that would mean changing Claude. Clicking the profile's own launcher runs `multi-claude open` again,
+and Claude brings that profile's window forward.
+
 ## Claude Code
 
 The Code tab runs Claude Code, which keeps its settings, account state (`.claude.json`), sessions
