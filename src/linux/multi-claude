@@ -35,7 +35,7 @@ agents, commands, output styles and CLAUDE.md from ~/.claude) or shared (~/.clau
 fail()       { echo "$1" >&2; exit "${2:-1}"; }
 data_dir()   { echo "$CONFIG/Claude-$1"; }
 # The desktop file id, also given to Claude as its window class (--class). Claude's main window ignores
-# it (seen in 4.16336), so docks may group a profile's window under the regular Claude.
+# it (seen in 4.16336 and 20.10192.1), so docks may group a profile's window under the regular Claude.
 app_id()     { echo "multi-claude-${1,,}"; }
 entry_of()   { echo "$ENTRIES/$(app_id "$1").desktop"; }
 # A path as a literal in pgrep's regex. sed, since ${1//...} takes & as the match only from bash 5.2.
@@ -233,6 +233,7 @@ Comment=Claude Desktop - $name
 Exec="$HERE/multi-claude" open $name
 Icon=$dir/icon.png
 StartupWMClass=$(app_id "$name")
+StartupNotify=true
 Categories=Office;Utility;
 Terminal=false
 EOF
@@ -242,8 +243,8 @@ EOF
   echo "
   Claude $name is ready: find it in your app launcher and pin it to your dock.
   To sign in by e-mail, open the link in your browser, do not let it open Claude, and ask for a
-  code to type in the profile. With single sign-on, quit every other Claude first,
-  including other profiles: the browser hands the login to whichever Claude is open."
+  code to type in the profile. Single sign-on may not reach a profile: the browser hands the login
+  to the regular Claude, and starts it if it is closed."
   set_code "$name" "$code"
 }
 
@@ -285,7 +286,10 @@ cmd_open() {
   # Split Exec like a desktop launcher would, so quoted paths ("/opt/Claude Desktop/claude") survive.
   mapfile -t argv < <(xargs -n1 printf '%s\n' <<<"$(claude_launch "$entry")")
   command -v "${argv[0]}" >/dev/null || fail "Cannot run Claude: ${argv[0]}"
-  nohup "${argv[@]}" "--user-data-dir=$(data_dir "$1")" "--class=$(app_id "$1")" >/dev/null 2>&1 &
+  # Its own session, so closing this terminal does not close Claude: nohup is not enough, since Claude
+  # sets its own handler for the hangup. The trap covers the moment before setsid runs.
+  trap '' HUP
+  setsid "${argv[@]}" "--user-data-dir=$(data_dir "$1")" "--class=$(app_id "$1")" >/dev/null 2>&1 &
 }
 
 cmd_remove() {

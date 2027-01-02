@@ -79,12 +79,14 @@ Colors: `green` (default) `blue` `purple` `red` `teal` `pink` `gray`, or any hex
 > Claude, and ask for a code instead. Type the code in the profile, so the login stays in that window.
 > With single sign-on, quit every other Claude first, including other profiles (on Windows, also from
 > the tray): the browser returns the login through a `claude://` link, which goes to whichever Claude
-> is open. Each profile remembers its login.
+> is open. On Linux it always goes to the regular Claude, even when that one is closed, so use e-mail
+> there. Each profile remembers its login.
 
 More: [how it works](docs/how-it-works.md) · [troubleshooting](docs/troubleshooting.md)
 
 > [!NOTE]
-> **On Linux?** multi-claude has only run in CI there so far. A short
+> **On Linux?** multi-claude has been tested on one computer there (Ubuntu 26.04, GNOME on Wayland,
+> Claude Desktop 20.10192.1), without signing in to an account. A short
 > [report](https://github.com/thomasog/multi-claude/issues/new?template=linux_report.yml) helps a lot,
 > even if everything just worked. Mac reports are welcome too:
 > [macOS](https://github.com/thomasog/multi-claude/issues/new?template=macos_report.yml).
@@ -143,6 +145,9 @@ regular Claude in charge of them:
   Its colored launcher stays open beside it while the profile runs, so the Dock shows which profiles
   are open, and clicking the colored icon brings that profile forward. Keep the colored icon in the
   Dock and use it, not Claude's.
+- **Linux dock:** an open profile's window is grouped under the regular Claude's icon, because Claude
+  gives every window the same name. Pin the colored launcher and click it: it brings that profile
+  forward.
 
 ## Uninstall
 
