@@ -157,8 +157,15 @@ set_code() {
 
 # An existing profile's spelling, so `open work` or `add work` acts on profile "Work".
 canonical() {
-  local name
-  if [[ -f $(entry_of "$1") ]]; then name=$(entry_key "$(entry_of "$1")" Name); echo "${name#Claude }"; else echo "$1"; fi
+  local name dir
+  if [[ -f $(entry_of "$1") ]]; then name=$(entry_key "$(entry_of "$1")" Name); echo "${name#Claude }"; return; fi
+  if [[ ! -d $(data_dir "$1") ]]; then
+    for dir in "$CONFIG"/Claude-*; do
+      name=${dir##*/Claude-}
+      if [[ -d $dir && ${name,,} == "${1,,}" ]]; then echo "$name"; return; fi
+    done
+  fi
+  echo "$1"
 }
 
 # Where desktop entries and icons live: the user's folder, then the system ones (Flatpak and Snap

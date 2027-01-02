@@ -18,11 +18,14 @@ All notable changes are documented here. The format follows
   --color <color>` again to fix a launcher made before, then sign out and in.
 - Linux: `add` and the docs no longer say to quit every other Claude for single sign-on. On Linux the
   browser's `claude://` link always goes to the regular Claude, so sign in to a profile by e-mail.
+- Linux: adding a removed profile back in another case (`remove Work`, then `add work`) finds the sign-in
+  that `remove` kept, as on Windows and macOS, instead of starting a second, empty profile.
 - Windows: moving a profile to its own Claude Code folder copies the sessions of projects in very long
   paths. With Windows' default path limit, `add` stopped with an error or, on even longer paths, left
   those sessions behind in `~/.claude` without saying so.
 - Windows: profiles can be created when the user name has letters outside the system's code page, like a
-  Cyrillic or Chinese name on an English Windows. Creating the shortcut failed there.
+  Cyrillic, Chinese or Polish name on an English Windows. Creating the shortcut, or even loading
+  multi-claude's helpers, failed there.
 - Windows: `add` no longer replaces a `Claude <name>` Start menu shortcut that isn't a multi-claude
   profile. It says so and stops, as on macOS.
 - Windows: an `add` that fails leaves no half-made profile behind.

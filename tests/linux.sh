@@ -62,6 +62,7 @@ check 'add writes the launcher aside, then moves it in' '[ "$(stat -c %i "$entry
 check 'list shows the profile'                'grep -q "^Work " <<<"$("$cli" list)"'
 check 'removing an unknown profile exits 1'   'exit_is 1 remove Nope'
 check 'remove finds the profile in any case'  'out=$("$cli" remove work) && [ ! -f "$entry" ] && [ ! -d "$XDG_DATA_HOME/multi-claude/profiles/Work" ] && grep -qx "Removed Claude Work. Remove its icon from the dock if you pinned it." <<<"$out"'
+check 'add in another case finds the sign-in that remove kept' 'exit_is 0 add WORK && grep -qx "Name=Claude Work" "$entry" && [ ! -e "$XDG_CONFIG_HOME/Claude-WORK" ] && exit_is 0 remove work && [ -d "$XDG_CONFIG_HOME/Claude-Work" ]'
 
 # Claude Code: the profile's own config folder lives in its data folder, and that folder is the record.
 shared=$HOME/.claude; own=$XDG_CONFIG_HOME/Claude-Code/.claude

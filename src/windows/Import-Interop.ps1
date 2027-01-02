@@ -12,12 +12,18 @@ if ($PSVersionTable.PSVersion.Major -ge 6) {
         Where-Object Name -like 'System.Private.Windows.*' |
         ForEach-Object { [Reflection.Assembly]::Load($_).Location }
 }
-# Windows PowerShell's compiler can't write under a folder named outside the system's code page (a Cyrillic
-# user name on an English Windows): for those, give it the folder's short 8.3 name.
-$saved = $env:TEMP, $env:TMP
-$temp  = [IO.Path]::GetTempPath()
-if ($PSVersionTable.PSVersion.Major -lt 6 -and $temp -match '[^\x00-\x7F]') {
-    $env:TEMP = $env:TMP = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($temp).ShortPath
+# Windows PowerShell's compiler can't write under a folder named outside the system's code page (a Cyrillic or
+# Polish user name on an English Windows): for those, a folder of our own in ProgramData that only this user opens.
+$saved = $env:TEMP, $env:TMP; $own = $null
+if ($PSVersionTable.PSVersion.Major -lt 6 -and [IO.Path]::GetTempPath() -match '[^\x00-\x7F]') {
+    $acl = New-Object Security.AccessControl.DirectorySecurity
+    $acl.SetSecurityDescriptorSddlForm("D:P(A;OICI;FA;;;$([Security.Principal.WindowsIdentity]::GetCurrent().User))")
+    $own = Join-Path $env:ProgramData "multi-claude-$([guid]::NewGuid())"
+    [IO.Directory]::CreateDirectory($own, $acl) | Out-Null
+    $env:TEMP = $env:TMP = $own
 }
 try { Add-Type -Path (Join-Path $PSScriptRoot 'MultiClaude.cs') -ReferencedAssemblies $references }
-finally { $env:TEMP, $env:TMP = $saved }
+finally {
+    $env:TEMP, $env:TMP = $saved
+    if ($own) { Remove-Item -LiteralPath $own -Recurse -Force -ErrorAction SilentlyContinue }
+}

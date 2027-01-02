@@ -75,6 +75,19 @@ Test 'recolor reads the logo from the icon of an .exe (the classic install has n
     $out.Dispose()
 }
 
+Test 'the helpers compile for a user name outside the ANSI code page' {
+    $left = { @(Get-ChildItem $env:ProgramData -Directory -Filter 'multi-claude-*' -ErrorAction SilentlyContinue).Count }; $before = & $left
+    foreach ($user in (-join [char[]](0x141, 0x75, 0x6B, 0x61, 0x73, 0x7A)), (-join [char[]](0x418, 0x432, 0x430, 0x43D)), (-join [char[]](0x5F20, 0x4F1F))) {   # Lukasz with its L-stroke, Ivan, Zhang Wei
+        $app = Join-Path $tmp "$user\app"; $temp = Join-Path $tmp "$user\Temp"; New-Item -ItemType Directory $app, $temp | Out-Null
+        Copy-Item (Join-Path $PSScriptRoot '..\src\windows\*') $app
+        $saved = $env:TEMP, $env:TMP; $env:TEMP = $env:TMP = $temp
+        try { $out = & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -Command "`$ErrorActionPreference = 'Stop'; & '$app\Import-Interop.ps1'; [MultiClaude.Package]::IsPackaged()" 2>&1 | Out-String }
+        finally { $env:TEMP, $env:TMP = $saved }
+        Assert ($out.Trim() -in 'True', 'False') "$([int[]][char[]]$user): $out"
+    }
+    Assert ((& $left) -eq $before) 'a compile folder is left in ProgramData'
+}
+
 Write-Host 'shortcut'
 Test 'a .lnk keeps its ID and every property, in a folder named outside the ANSI code page too' {
     $dir = Join-Path $tmp (-join [char[]](0x418, 0x432, 0x430, 0x43D, 0x5F20)); New-Item -ItemType Directory $dir | Out-Null
