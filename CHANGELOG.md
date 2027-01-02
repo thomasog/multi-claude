@@ -6,10 +6,13 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.4] - 2027-01-02
+
 ### Fixed
 
 - Linux: closing the terminal no longer closes a profile opened from a script or as the terminal's own
   command (`gnome-terminal -- multi-claude open Work`), which could also keep it from opening at all.
+  Thanks @Romequinco for this and the two fixes below, and for the first test on a real Linux desktop.
 - Linux: a profile's launcher brings its window forward when the profile is already open. On Wayland
   the window used to stay behind, with a "Claude is ready" notification. Run `multi-claude add <name>
   --color <color>` again to fix a launcher made before, then sign out and in.
@@ -257,7 +260,8 @@ All notable changes are documented here. The format follows
 - Installers that download a versioned release and verify it against the SHA-256 written into them,
   with build provenance attestations, and offer to add a profile with a color picker.
 
-[Unreleased]: https://github.com/thomasog/multi-claude/compare/v0.2.3...HEAD
+[Unreleased]: https://github.com/thomasog/multi-claude/compare/v0.2.4...HEAD
+[0.2.4]: https://github.com/thomasog/multi-claude/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/thomasog/multi-claude/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/thomasog/multi-claude/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/thomasog/multi-claude/compare/v0.2.0...v0.2.1
