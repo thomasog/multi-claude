@@ -280,11 +280,14 @@ cmd_code() {
   exec claude "${rest[@]}"
 }
 
+# A failed open also leaves its reason in the profile's folder: a launcher shows no messages.
+open_fail() { printf '%(%F %T)T %s\n' -1 "$2" 2>/dev/null > "$PROFILES/$1/open.log" || true; fail "$2"; }
+
 cmd_open() {
-  local entry var; local -a argv
+  local entry var pid _ code=0; local -a argv
   check_name "$1"
   [[ -f $(entry_of "$1") ]] || fail "No profile named '$1'."
-  entry=$(claude_entry) || fail "$NOT_FOUND"
+  entry=$(claude_entry) || open_fail "$1" "$NOT_FOUND"
   # Started from inside a Claude session, we would hand its CLAUDE_*/ANTHROPIC_* variables to Claude.
   for var in $(compgen -e); do
     if [[ $var =~ ^(CLAUDE|ANTHROPIC) ]]; then unset "$var"; fi
@@ -292,11 +295,21 @@ cmd_open() {
   if [[ -d $(code_dir "$1") ]]; then export CLAUDE_CONFIG_DIR; CLAUDE_CONFIG_DIR=$(code_dir "$1"); fi
   # Split Exec like a desktop launcher would, so quoted paths ("/opt/Claude Desktop/claude") survive.
   mapfile -t argv < <(xargs -n1 printf '%s\n' <<<"$(claude_launch "$entry")")
-  command -v "${argv[0]}" >/dev/null || fail "Cannot run Claude: ${argv[0]}"
+  command -v "${argv[0]}" >/dev/null || open_fail "$1" "Cannot run Claude: ${argv[0]}"
   # Its own session, so closing this terminal does not close Claude: nohup is not enough, since Claude
   # sets its own handler for the hangup. The trap covers the moment before setsid runs.
   trap '' HUP
-  setsid "${argv[@]}" "--user-data-dir=$(data_dir "$1")" "--class=$(app_id "$1")" >/dev/null 2>&1 &
+  argv+=("--user-data-dir=$(data_dir "$1")" "--class=$(app_id "$1")")
+  setsid "${argv[@]}" >/dev/null 2>&1 &
+  # A Claude that can't start dies at once. One that finds the profile already open ends too, and that is fine.
+  pid=$!
+  for _ in {1..20}; do
+    kill -0 "$pid" 2>/dev/null || { wait "$pid" || code=$?; break; }
+    sleep 0.1
+  done
+  if (( code )) && ! is_running "$1"; then
+    open_fail "$1" "Claude closed as soon as it opened (exit code $code). To see why, run:$(printf ' %q' "${argv[@]}")"
+  fi
 }
 
 cmd_remove() {

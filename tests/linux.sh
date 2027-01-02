@@ -125,6 +125,19 @@ opened() { rm -f "$dump"; CLAUDE_CONFIG_DIR=/inherited CLAUDECODE=1 "$cli" open 
 check 'open runs Code on the own folder'          'opened Code && grep -qx "CLAUDE_CONFIG_DIR=$own" "$dump" && grep -qx "ARG --user-data-dir=$XDG_CONFIG_HOME/Claude-Code" "$dump" && ! grep -q "^CLAUDECODE=" "$dump"'
 check 'open starts Claude in its own session'       'opened Code && grep -qE "^SESSION ([0-9]+) of \1$" "$dump"'   # or closing the terminal closes it
 check 'open leaves a shared profile on ~/.claude' 'exit_is 0 add Code --claude-code shared && opened Code && ! grep -q "^CLAUDE_CONFIG_DIR=" "$dump"'
+# open again, with a Claude that runs, one that dies at once and one that isn't there.
+olog=$XDG_DATA_HOME/multi-claude/profiles/Code/open.log
+claude_is() { printf '#!/bin/sh\n%s\n' "$1" > "$tmp/bin/fake-claude"; }
+claude_is 'exec sleep 4'
+check 'open returns while Claude runs, with nothing to log' 'exit_is 0 open Code && [ ! -e "$olog" ]'
+claude_is 'exit 5'
+check 'open says when Claude dies at once, and logs it' 'out=$("$cli" open Code 2>&1); [ $? -eq 1 ] && [[ $out == "Claude closed as soon as it opened (exit code 5). To see why, run: "*fake-claude*--user-data-dir=* ]] && [ "$(cut -d" " -f3- "$olog")" = "$out" ]'
+bash -c 'sleep 30; :' _ "--user-data-dir=$XDG_CONFIG_HOME/Claude-Code" & running=$!
+started "$running" "--user-data-dir=$XDG_CONFIG_HOME/Claude-Code"
+check 'but not when the profile is open already' 'exit_is 0 open Code'
+kill "$running"; wait "$running" 2>/dev/null
+rm "$tmp/bin/fake-claude"
+check 'open logs a Claude it cannot run'         'exit_is 1 open Code && grep -q " Cannot run Claude: .*/fake-claude$" "$olog"'
 # code: a fake claude on the PATH that writes down its environment and arguments, then exits 7.
 cdump=$tmp/code.dump
 printf '#!/bin/sh\n{ env | grep -E "^(CLAUDE|ANTHROPIC)"; for a in "$@"; do echo "ARG <$a>"; done; } > '\''%s'\''\nexit 7\n' "$cdump" > "$tmp/bin/claude"

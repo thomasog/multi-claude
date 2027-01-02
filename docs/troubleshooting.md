@@ -82,9 +82,19 @@ add it again.
 multi-claude looks for the official desktop entry named `Claude` or `Claude Desktop`.
 `multi-claude doctor` shows what it found.
 
+**Linux: a profile doesn't open.**
+Run `multi-claude open <name>` in a terminal: if Claude closes at once, it says so and gives the command
+that shows why. After a try from the launcher, the same message is in
+`~/.local/share/multi-claude/profiles/<name>/open.log`.
+
 **Linux: `multi-claude list` never shows a profile as running.**
 multi-claude finds running profiles with `pgrep`, from the `procps` package: install it. Without it,
 `add --claude-code` can't tell that a profile is open either, so quit the profile first.
+
+**Windows: `multi-claude code` says `claude` is not on the PATH, but Claude Code is installed.**
+If a Code session in Claude Desktop installed it with npm, it is in the app's private copy of AppData,
+where other programs don't see it. Install Claude Code again from a PowerShell window you open from the
+Start menu.
 
 **Claude Code in a profile doesn't see my skills, settings or MCP servers.**
 The profile has its own Claude Code folder (mode `own`, the default for new profiles). Run

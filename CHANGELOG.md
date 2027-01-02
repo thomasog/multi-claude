@@ -6,6 +6,11 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Linux: `open` no longer fails without a word when Claude closes at once. It gives the exit code and the
+  command that shows why, and keeps the message in the profile's `open.log` for a try from the launcher.
+
 ## [0.2.4] - 2027-01-02
 
 ### Fixed
