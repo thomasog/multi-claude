@@ -1,0 +1,26 @@
+name: Rerun
+
+# GitHub sometimes has no macOS machine and cancels the job before its first step, which turns the run red
+# with nothing wrong in the code. Only those jobs run again, up to 3 times: a job that failed stays failed.
+on:
+  workflow_run:
+    workflows: [CI, Release]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  no-machine:
+    # A run that someone cancelled ends as "cancelled", not "failure", and stays that way.
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt <= 3
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+        run: |
+          only_no_machine=$(gh api "$RUN/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled")] | length > 0 and all(.conclusion == "cancelled" and (.steps | length) == 0)')
+          echo "Only jobs without a machine: $only_no_machine"
+          if [ "$only_no_machine" = true ]; then gh api -X POST "$RUN/rerun-failed-jobs"; fi
